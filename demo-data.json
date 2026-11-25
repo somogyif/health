@@ -1,0 +1,1216 @@
+{
+  "synced_at": "2026-03-17 07:12",
+  "garmin": {
+    "date": "2026-03-17",
+    "resting_hr": 58,
+    "hrv_weekly": 41,
+    "hrv_last_night": 44,
+    "hrv_status": "Balanced",
+    "sleep_hours": 7.3,
+    "sleep_score": 81,
+    "sleep_missing": false,
+    "bb_charged": 63,
+    "bb_drained": 22,
+    "bb_current": 66,
+    "steps": 10437,
+    "step_goal": 9500,
+    "active_kcal": 538,
+    "total_kcal": 2431,
+    "avg_stress": 31,
+    "readiness_score": 68,
+    "readiness_level": "MODERATE",
+    "readiness_sleep_score": 81,
+    "readiness_hrv_pct": 96,
+    "readiness_stress_pct": 71,
+    "readiness_recovery_pct": 88,
+    "fitness_age": 38.5,
+    "achievable_age": 35.2,
+    "chrono_age": 41,
+    "vigorous_days": 1.5,
+    "vigorous_target": 3,
+    "training_status": "PRODUCTIVE",
+    "acute_load": 410,
+    "chronic_load": 372,
+    "aerobic_low": 205,
+    "aerobic_low_min": 118,
+    "aerobic_low_max": 306,
+    "aerobic_high": 162,
+    "aerobic_high_min": 148,
+    "aerobic_high_max": 289,
+    "load_feedback": "",
+    "sleep_week": [
+      {
+        "date": "2026-03-11",
+        "score": 77
+      },
+      {
+        "date": "2026-03-12",
+        "score": 84
+      },
+      {
+        "date": "2026-03-13",
+        "score": 69
+      },
+      {
+        "date": "2026-03-14",
+        "score": 80
+      },
+      {
+        "date": "2026-03-15",
+        "score": 87
+      },
+      {
+        "date": "2026-03-16",
+        "score": 75
+      },
+      {
+        "date": "2026-03-17",
+        "score": 81
+      }
+    ],
+    "sleep_avg": 79,
+    "sleep_best": 87,
+    "sleep_best_date": "15 Mar",
+    "sleep_trend": "improving"
+  },
+  "body_comp": {
+    "weight_kg": 76.3,
+    "weight": 76.3,
+    "fat_pct": 17.2,
+    "lean_kg": 63.2,
+    "bmi": 24.1,
+    "date": "2026-03-14",
+    "source": "Sample"
+  },
+  "workouts": [
+    {
+      "id": "70f7e6b6-0903-44f3-bd9f-519793b52007",
+      "title": "Lower Squat",
+      "date": "2026-03-17",
+      "start_time": "2026-03-17T17:30:00+01:00",
+      "duration": 52,
+      "exercises": [
+        {
+          "name": "Front Squat (Barbell)",
+          "template_id": "1D6D81B8",
+          "weight": 67.5,
+          "sets": 3,
+          "reps": 6,
+          "volume": 1148
+        },
+        {
+          "name": "Bulgarian Split Squat (Dumbbell)",
+          "template_id": "B364041D",
+          "weight": 20,
+          "sets": 3,
+          "reps": 10,
+          "volume": 600
+        },
+        {
+          "name": "Nordic Hamstring Curl",
+          "template_id": "E636BB98",
+          "weight": 0,
+          "sets": 3,
+          "reps": 6,
+          "volume": 0
+        },
+        {
+          "name": "Seated Calf Raise (Plate Loaded)",
+          "template_id": "7D05AE29",
+          "weight": 55,
+          "sets": 3,
+          "reps": 15,
+          "volume": 2420
+        },
+        {
+          "name": "Hanging Knee Raise",
+          "template_id": "5C0E86F2",
+          "weight": 0,
+          "sets": 3,
+          "reps": 14,
+          "volume": 0
+        },
+        {
+          "name": "Pallof Press (Cable)",
+          "template_id": "8D8A33AF",
+          "weight": 15,
+          "sets": 3,
+          "reps": 13,
+          "volume": 570
+        }
+      ]
+    },
+    {
+      "id": "9513e90d-3320-40c0-a9f8-4b7b749aaaea",
+      "title": "Upper Push",
+      "date": "2026-03-16",
+      "start_time": "2026-03-16T17:45:00+01:00",
+      "duration": 57,
+      "exercises": [
+        {
+          "name": "Overhead Press (Barbell)",
+          "template_id": "5F126342",
+          "weight": 42.5,
+          "sets": 3,
+          "reps": 6,
+          "volume": 765
+        },
+        {
+          "name": "Floor Press (Dumbbell)",
+          "template_id": "C12787E1",
+          "weight": 28,
+          "sets": 3,
+          "reps": 10,
+          "volume": 812
+        },
+        {
+          "name": "Weighted Dips",
+          "template_id": "DE8BF1B0",
+          "weight": 10,
+          "sets": 4,
+          "reps": 8,
+          "volume": 310
+        },
+        {
+          "name": "Cable Fly Crossover",
+          "template_id": "B123DCA7",
+          "weight": 12.5,
+          "sets": 3,
+          "reps": 13,
+          "volume": 500
+        },
+        {
+          "name": "Skull Crusher (EZ Bar)",
+          "template_id": "4D1396DB",
+          "weight": 30,
+          "sets": 3,
+          "reps": 11,
+          "volume": 960
+        }
+      ]
+    },
+    {
+      "id": "977332a7-a456-4e20-8c7d-fd841b9dfe6f",
+      "title": "Lower Hinge",
+      "date": "2026-03-14",
+      "start_time": "2026-03-14T09:50:00+01:00",
+      "duration": 66,
+      "exercises": [
+        {
+          "name": "Trap Bar Deadlift",
+          "template_id": "969A9A58",
+          "weight": 120,
+          "sets": 3,
+          "reps": 5,
+          "volume": 1680
+        },
+        {
+          "name": "Hip Thrust (Barbell)",
+          "template_id": "65E2D0D7",
+          "weight": 95,
+          "sets": 3,
+          "reps": 10,
+          "volume": 2755
+        },
+        {
+          "name": "Good Morning (Barbell)",
+          "template_id": "1289A140",
+          "weight": 40,
+          "sets": 4,
+          "reps": 10,
+          "volume": 1560
+        },
+        {
+          "name": "Walking Lunge (Dumbbell)",
+          "template_id": "5A933BF0",
+          "weight": 18,
+          "sets": 3,
+          "reps": 13,
+          "volume": 684
+        },
+        {
+          "name": "Ab Wheel Rollout",
+          "template_id": "2CB4DA61",
+          "weight": 0,
+          "sets": 3,
+          "reps": 11,
+          "volume": 0
+        }
+      ]
+    },
+    {
+      "id": "6e5c8809-dbce-4fe7-9a15-99d22893d4e0",
+      "title": "Upper Pull",
+      "date": "2026-03-13",
+      "start_time": "2026-03-13T18:00:00+01:00",
+      "duration": 49,
+      "exercises": [
+        {
+          "name": "Weighted Pull Up",
+          "template_id": "68D02BFD",
+          "weight": 7.5,
+          "sets": 3,
+          "reps": 6,
+          "volume": 142
+        },
+        {
+          "name": "Chest Supported Row (Dumbbell)",
+          "template_id": "B557E2B2",
+          "weight": 24,
+          "sets": 3,
+          "reps": 10,
+          "volume": 696
+        },
+        {
+          "name": "Face Pull (Cable)",
+          "template_id": "CCEB1FB7",
+          "weight": 27.5,
+          "sets": 3,
+          "reps": 15,
+          "volume": 1210
+        },
+        {
+          "name": "Hammer Curl (Dumbbell)",
+          "template_id": "0E38F7AC",
+          "weight": 14,
+          "sets": 3,
+          "reps": 11,
+          "volume": 462
+        },
+        {
+          "name": "Shrug (Barbell)",
+          "template_id": "670F98D8",
+          "weight": 85,
+          "sets": 3,
+          "reps": 12,
+          "volume": 3060
+        }
+      ]
+    },
+    {
+      "id": "65aa2567-7e97-4c0e-8155-0b43f9372c1f",
+      "title": "Lower Squat",
+      "date": "2026-03-11",
+      "start_time": "2026-03-11T17:35:00+01:00",
+      "duration": 64,
+      "exercises": [
+        {
+          "name": "Front Squat (Barbell)",
+          "template_id": "1D6D81B8",
+          "weight": 65,
+          "sets": 3,
+          "reps": 6,
+          "volume": 1105
+        },
+        {
+          "name": "Bulgarian Split Squat (Dumbbell)",
+          "template_id": "B364041D",
+          "weight": 18,
+          "sets": 3,
+          "reps": 11,
+          "volume": 576
+        },
+        {
+          "name": "Nordic Hamstring Curl",
+          "template_id": "E636BB98",
+          "weight": 0,
+          "sets": 3,
+          "reps": 6,
+          "volume": 0
+        },
+        {
+          "name": "Seated Calf Raise (Plate Loaded)",
+          "template_id": "7D05AE29",
+          "weight": 50,
+          "sets": 3,
+          "reps": 14,
+          "volume": 2050
+        },
+        {
+          "name": "Hanging Knee Raise",
+          "template_id": "5C0E86F2",
+          "weight": 0,
+          "sets": 3,
+          "reps": 15,
+          "volume": 0
+        },
+        {
+          "name": "Pallof Press (Cable)",
+          "template_id": "8D8A33AF",
+          "weight": 15,
+          "sets": 3,
+          "reps": 11,
+          "volume": 510
+        }
+      ]
+    },
+    {
+      "id": "8460d0f1-fb73-4fcd-9363-11ed16e1d960",
+      "title": "Upper Push",
+      "date": "2026-03-09",
+      "start_time": "2026-03-09T18:10:00+01:00",
+      "duration": 56,
+      "exercises": [
+        {
+          "name": "Overhead Press (Barbell)",
+          "template_id": "5F126342",
+          "weight": 40,
+          "sets": 3,
+          "reps": 6,
+          "volume": 680
+        },
+        {
+          "name": "Floor Press (Dumbbell)",
+          "template_id": "C12787E1",
+          "weight": 26,
+          "sets": 3,
+          "reps": 9,
+          "volume": 728
+        },
+        {
+          "name": "Weighted Dips",
+          "template_id": "DE8BF1B0",
+          "weight": 10,
+          "sets": 3,
+          "reps": 7,
+          "volume": 200
+        },
+        {
+          "name": "Cable Fly Crossover",
+          "template_id": "B123DCA7",
+          "weight": 12.5,
+          "sets": 3,
+          "reps": 13,
+          "volume": 500
+        },
+        {
+          "name": "Skull Crusher (EZ Bar)",
+          "template_id": "4D1396DB",
+          "weight": 27.5,
+          "sets": 3,
+          "reps": 11,
+          "volume": 908
+        }
+      ]
+    },
+    {
+      "id": "9cf1ea39-de22-4f25-8a53-7861550e5130",
+      "title": "Lower Hinge",
+      "date": "2026-03-07",
+      "start_time": "2026-03-07T10:20:00+01:00",
+      "duration": 63,
+      "exercises": [
+        {
+          "name": "Trap Bar Deadlift",
+          "template_id": "969A9A58",
+          "weight": 115,
+          "sets": 3,
+          "reps": 5,
+          "volume": 1725
+        },
+        {
+          "name": "Hip Thrust (Barbell)",
+          "template_id": "65E2D0D7",
+          "weight": 90,
+          "sets": 3,
+          "reps": 10,
+          "volume": 2610
+        },
+        {
+          "name": "Good Morning (Barbell)",
+          "template_id": "1289A140",
+          "weight": 40,
+          "sets": 3,
+          "reps": 10,
+          "volume": 1160
+        },
+        {
+          "name": "Walking Lunge (Dumbbell)",
+          "template_id": "5A933BF0",
+          "weight": 18,
+          "sets": 3,
+          "reps": 12,
+          "volume": 666
+        },
+        {
+          "name": "Ab Wheel Rollout",
+          "template_id": "2CB4DA61",
+          "weight": 0,
+          "sets": 3,
+          "reps": 11,
+          "volume": 0
+        }
+      ]
+    },
+    {
+      "id": "dd347c18-7ca6-4bd8-81b2-e9e28ef2178f",
+      "title": "Upper Pull",
+      "date": "2026-03-06",
+      "start_time": "2026-03-06T17:55:00+01:00",
+      "duration": 54,
+      "exercises": [
+        {
+          "name": "Weighted Pull Up",
+          "template_id": "68D02BFD",
+          "weight": 5,
+          "sets": 3,
+          "reps": 6,
+          "volume": 95
+        },
+        {
+          "name": "Chest Supported Row (Dumbbell)",
+          "template_id": "B557E2B2",
+          "weight": 22,
+          "sets": 3,
+          "reps": 10,
+          "volume": 682
+        },
+        {
+          "name": "Face Pull (Cable)",
+          "template_id": "CCEB1FB7",
+          "weight": 27.5,
+          "sets": 3,
+          "reps": 14,
+          "volume": 1182
+        },
+        {
+          "name": "Hammer Curl (Dumbbell)",
+          "template_id": "0E38F7AC",
+          "weight": 14,
+          "sets": 3,
+          "reps": 11,
+          "volume": 462
+        },
+        {
+          "name": "Shrug (Barbell)",
+          "template_id": "670F98D8",
+          "weight": 80,
+          "sets": 3,
+          "reps": 11,
+          "volume": 2720
+        }
+      ]
+    },
+    {
+      "id": "ab0ca451-fcd7-4264-99ae-1d04f918c316",
+      "title": "Lower Squat",
+      "date": "2026-03-04",
+      "start_time": "2026-03-04T17:40:00+01:00",
+      "duration": 61,
+      "exercises": [
+        {
+          "name": "Front Squat (Barbell)",
+          "template_id": "1D6D81B8",
+          "weight": 62.5,
+          "sets": 3,
+          "reps": 6,
+          "volume": 1188
+        },
+        {
+          "name": "Bulgarian Split Squat (Dumbbell)",
+          "template_id": "B364041D",
+          "weight": 16,
+          "sets": 3,
+          "reps": 10,
+          "volume": 464
+        },
+        {
+          "name": "Nordic Hamstring Curl",
+          "template_id": "E636BB98",
+          "weight": 0,
+          "sets": 3,
+          "reps": 6,
+          "volume": 0
+        },
+        {
+          "name": "Seated Calf Raise (Plate Loaded)",
+          "template_id": "7D05AE29",
+          "weight": 45,
+          "sets": 3,
+          "reps": 14,
+          "volume": 1845
+        },
+        {
+          "name": "Hanging Knee Raise",
+          "template_id": "5C0E86F2",
+          "weight": 0,
+          "sets": 3,
+          "reps": 15,
+          "volume": 0
+        },
+        {
+          "name": "Pallof Press (Cable)",
+          "template_id": "8D8A33AF",
+          "weight": 15,
+          "sets": 3,
+          "reps": 12,
+          "volume": 525
+        }
+      ]
+    },
+    {
+      "id": "289d201f-c540-4ba7-aaf6-a74f20b519f5",
+      "title": "Upper Push",
+      "date": "2026-03-02",
+      "start_time": "2026-03-02T18:05:00+01:00",
+      "duration": 58,
+      "exercises": [
+        {
+          "name": "Overhead Press (Barbell)",
+          "template_id": "5F126342",
+          "weight": 37.5,
+          "sets": 3,
+          "reps": 6,
+          "volume": 675
+        },
+        {
+          "name": "Floor Press (Dumbbell)",
+          "template_id": "C12787E1",
+          "weight": 24,
+          "sets": 3,
+          "reps": 10,
+          "volume": 696
+        },
+        {
+          "name": "Weighted Dips",
+          "template_id": "DE8BF1B0",
+          "weight": 10,
+          "sets": 3,
+          "reps": 8,
+          "volume": 250
+        },
+        {
+          "name": "Cable Fly Crossover",
+          "template_id": "B123DCA7",
+          "weight": 12.5,
+          "sets": 3,
+          "reps": 13,
+          "volume": 488
+        },
+        {
+          "name": "Skull Crusher (EZ Bar)",
+          "template_id": "4D1396DB",
+          "weight": 25,
+          "sets": 3,
+          "reps": 10,
+          "volume": 750
+        }
+      ]
+    }
+  ],
+  "workout_quality": [
+    {
+      "date": "2026-03-17",
+      "title": "Lower Squat",
+      "duration": 52,
+      "label": "Full session — 52 min",
+      "score": 60,
+      "exercises": [
+        {
+          "name": "Front Squat (Barbell)",
+          "template_id": "1D6D81B8",
+          "weight": 67.5,
+          "sets": 3,
+          "reps": 6,
+          "volume": 1148
+        },
+        {
+          "name": "Bulgarian Split Squat (Dumbbell)",
+          "template_id": "B364041D",
+          "weight": 20,
+          "sets": 3,
+          "reps": 10,
+          "volume": 600
+        },
+        {
+          "name": "Nordic Hamstring Curl",
+          "template_id": "E636BB98",
+          "weight": 0,
+          "sets": 3,
+          "reps": 6,
+          "volume": 0
+        },
+        {
+          "name": "Seated Calf Raise (Plate Loaded)",
+          "template_id": "7D05AE29",
+          "weight": 55,
+          "sets": 3,
+          "reps": 15,
+          "volume": 2420
+        },
+        {
+          "name": "Hanging Knee Raise",
+          "template_id": "5C0E86F2",
+          "weight": 0,
+          "sets": 3,
+          "reps": 14,
+          "volume": 0
+        },
+        {
+          "name": "Pallof Press (Cable)",
+          "template_id": "8D8A33AF",
+          "weight": 15,
+          "sets": 3,
+          "reps": 13,
+          "volume": 570
+        }
+      ],
+      "overload": [
+        {
+          "name": "Front Squat (Barbell)",
+          "type": "weight",
+          "from": 65,
+          "to": 67.5
+        },
+        {
+          "name": "Bulgarian Split Squat (Dumbbell)",
+          "type": "weight",
+          "from": 18,
+          "to": 20
+        },
+        {
+          "name": "Seated Calf Raise (Plate Loaded)",
+          "type": "weight",
+          "from": 50,
+          "to": 55
+        }
+      ]
+    },
+    {
+      "date": "2026-03-16",
+      "title": "Upper Push",
+      "duration": 57,
+      "label": "Full session — 57 min",
+      "score": 61,
+      "exercises": [
+        {
+          "name": "Overhead Press (Barbell)",
+          "template_id": "5F126342",
+          "weight": 42.5,
+          "sets": 3,
+          "reps": 6,
+          "volume": 765
+        },
+        {
+          "name": "Floor Press (Dumbbell)",
+          "template_id": "C12787E1",
+          "weight": 28,
+          "sets": 3,
+          "reps": 10,
+          "volume": 812
+        },
+        {
+          "name": "Weighted Dips",
+          "template_id": "DE8BF1B0",
+          "weight": 10,
+          "sets": 4,
+          "reps": 8,
+          "volume": 310
+        },
+        {
+          "name": "Cable Fly Crossover",
+          "template_id": "B123DCA7",
+          "weight": 12.5,
+          "sets": 3,
+          "reps": 13,
+          "volume": 500
+        },
+        {
+          "name": "Skull Crusher (EZ Bar)",
+          "template_id": "4D1396DB",
+          "weight": 30,
+          "sets": 3,
+          "reps": 11,
+          "volume": 960
+        }
+      ],
+      "overload": [
+        {
+          "name": "Overhead Press (Barbell)",
+          "type": "weight",
+          "from": 40,
+          "to": 42.5
+        },
+        {
+          "name": "Floor Press (Dumbbell)",
+          "type": "weight",
+          "from": 26,
+          "to": 28
+        },
+        {
+          "name": "Weighted Dips",
+          "type": "sets",
+          "from": 3,
+          "to": 4
+        },
+        {
+          "name": "Skull Crusher (EZ Bar)",
+          "type": "weight",
+          "from": 27.5,
+          "to": 30
+        }
+      ]
+    },
+    {
+      "date": "2026-03-14",
+      "title": "Lower Hinge",
+      "duration": 66,
+      "label": "Full session — 66 min",
+      "score": 68,
+      "exercises": [
+        {
+          "name": "Trap Bar Deadlift",
+          "template_id": "969A9A58",
+          "weight": 120,
+          "sets": 3,
+          "reps": 5,
+          "volume": 1680
+        },
+        {
+          "name": "Hip Thrust (Barbell)",
+          "template_id": "65E2D0D7",
+          "weight": 95,
+          "sets": 3,
+          "reps": 10,
+          "volume": 2755
+        },
+        {
+          "name": "Good Morning (Barbell)",
+          "template_id": "1289A140",
+          "weight": 40,
+          "sets": 4,
+          "reps": 10,
+          "volume": 1560
+        },
+        {
+          "name": "Walking Lunge (Dumbbell)",
+          "template_id": "5A933BF0",
+          "weight": 18,
+          "sets": 3,
+          "reps": 13,
+          "volume": 684
+        },
+        {
+          "name": "Ab Wheel Rollout",
+          "template_id": "2CB4DA61",
+          "weight": 0,
+          "sets": 3,
+          "reps": 11,
+          "volume": 0
+        }
+      ],
+      "overload": [
+        {
+          "name": "Trap Bar Deadlift",
+          "type": "weight",
+          "from": 115,
+          "to": 120
+        },
+        {
+          "name": "Hip Thrust (Barbell)",
+          "type": "weight",
+          "from": 90,
+          "to": 95
+        },
+        {
+          "name": "Good Morning (Barbell)",
+          "type": "sets",
+          "from": 3,
+          "to": 4
+        }
+      ]
+    },
+    {
+      "date": "2026-03-13",
+      "title": "Upper Pull",
+      "duration": 49,
+      "label": "Full session — 49 min",
+      "score": 54,
+      "exercises": [
+        {
+          "name": "Weighted Pull Up",
+          "template_id": "68D02BFD",
+          "weight": 7.5,
+          "sets": 3,
+          "reps": 6,
+          "volume": 142
+        },
+        {
+          "name": "Chest Supported Row (Dumbbell)",
+          "template_id": "B557E2B2",
+          "weight": 24,
+          "sets": 3,
+          "reps": 10,
+          "volume": 696
+        },
+        {
+          "name": "Face Pull (Cable)",
+          "template_id": "CCEB1FB7",
+          "weight": 27.5,
+          "sets": 3,
+          "reps": 15,
+          "volume": 1210
+        },
+        {
+          "name": "Hammer Curl (Dumbbell)",
+          "template_id": "0E38F7AC",
+          "weight": 14,
+          "sets": 3,
+          "reps": 11,
+          "volume": 462
+        },
+        {
+          "name": "Shrug (Barbell)",
+          "template_id": "670F98D8",
+          "weight": 85,
+          "sets": 3,
+          "reps": 12,
+          "volume": 3060
+        }
+      ],
+      "overload": [
+        {
+          "name": "Weighted Pull Up",
+          "type": "weight",
+          "from": 5,
+          "to": 7.5
+        },
+        {
+          "name": "Chest Supported Row (Dumbbell)",
+          "type": "weight",
+          "from": 22,
+          "to": 24
+        },
+        {
+          "name": "Shrug (Barbell)",
+          "type": "weight",
+          "from": 80,
+          "to": 85
+        }
+      ]
+    },
+    {
+      "date": "2026-03-11",
+      "title": "Lower Squat",
+      "duration": 64,
+      "label": "Full session — 64 min",
+      "score": 69,
+      "exercises": [
+        {
+          "name": "Front Squat (Barbell)",
+          "template_id": "1D6D81B8",
+          "weight": 65,
+          "sets": 3,
+          "reps": 6,
+          "volume": 1105
+        },
+        {
+          "name": "Bulgarian Split Squat (Dumbbell)",
+          "template_id": "B364041D",
+          "weight": 18,
+          "sets": 3,
+          "reps": 11,
+          "volume": 576
+        },
+        {
+          "name": "Nordic Hamstring Curl",
+          "template_id": "E636BB98",
+          "weight": 0,
+          "sets": 3,
+          "reps": 6,
+          "volume": 0
+        },
+        {
+          "name": "Seated Calf Raise (Plate Loaded)",
+          "template_id": "7D05AE29",
+          "weight": 50,
+          "sets": 3,
+          "reps": 14,
+          "volume": 2050
+        },
+        {
+          "name": "Hanging Knee Raise",
+          "template_id": "5C0E86F2",
+          "weight": 0,
+          "sets": 3,
+          "reps": 15,
+          "volume": 0
+        },
+        {
+          "name": "Pallof Press (Cable)",
+          "template_id": "8D8A33AF",
+          "weight": 15,
+          "sets": 3,
+          "reps": 11,
+          "volume": 510
+        }
+      ],
+      "overload": [
+        {
+          "name": "Front Squat (Barbell)",
+          "type": "weight",
+          "from": 62.5,
+          "to": 65
+        },
+        {
+          "name": "Bulgarian Split Squat (Dumbbell)",
+          "type": "weight",
+          "from": 16,
+          "to": 18
+        },
+        {
+          "name": "Seated Calf Raise (Plate Loaded)",
+          "type": "weight",
+          "from": 45,
+          "to": 50
+        }
+      ]
+    }
+  ],
+  "calendar": [
+    {
+      "title": "Team standup",
+      "start": "2026-03-17",
+      "start_date": "2026-03-17",
+      "time": "09:00",
+      "all_day": false,
+      "category": "work",
+      "calendar": "Demo"
+    },
+    {
+      "title": "Gym — Lower Squat",
+      "start": "2026-03-17",
+      "start_date": "2026-03-17",
+      "time": "17:30",
+      "all_day": false,
+      "category": "gym",
+      "calendar": "Demo"
+    },
+    {
+      "title": "Lunch with a friend",
+      "start": "2026-03-17",
+      "start_date": "2026-03-17",
+      "time": "12:30",
+      "all_day": false,
+      "category": "social",
+      "calendar": "Demo"
+    },
+    {
+      "title": "Deep work block",
+      "start": "2026-03-17",
+      "start_date": "2026-03-17",
+      "time": "14:00",
+      "all_day": false,
+      "category": "work",
+      "calendar": "Demo"
+    },
+    {
+      "title": "Grocery run",
+      "start": "2026-03-18",
+      "start_date": "2026-03-18",
+      "time": "18:30",
+      "all_day": false,
+      "category": "personal",
+      "calendar": "Demo"
+    },
+    {
+      "title": "Physio",
+      "start": "2026-03-18",
+      "start_date": "2026-03-18",
+      "time": "10:00",
+      "all_day": false,
+      "category": "wellness",
+      "calendar": "Demo"
+    },
+    {
+      "title": "Project review",
+      "start": "2026-03-19",
+      "start_date": "2026-03-19",
+      "time": "11:00",
+      "all_day": false,
+      "category": "work",
+      "calendar": "Demo"
+    },
+    {
+      "title": "Gym — Upper Pull",
+      "start": "2026-03-19",
+      "start_date": "2026-03-19",
+      "time": "17:30",
+      "all_day": false,
+      "category": "gym",
+      "calendar": "Demo"
+    },
+    {
+      "title": "Dinner out",
+      "start": "2026-03-20",
+      "start_date": "2026-03-20",
+      "time": "19:30",
+      "all_day": false,
+      "category": "social",
+      "calendar": "Demo"
+    },
+    {
+      "title": "Sauna",
+      "start": "2026-03-21",
+      "start_date": "2026-03-21",
+      "time": "20:00",
+      "all_day": false,
+      "category": "wellness",
+      "calendar": "Demo"
+    }
+  ],
+  "weather": {
+    "temp": 12.4,
+    "description": "Partly cloudy",
+    "city": "Rotterdam",
+    "precip_mm": 0,
+    "uv_index": 2.4,
+    "solar_mj": 9.1,
+    "wind_kmh": 14.0,
+    "rain": false
+  },
+  "streaks": {
+    "watch_nights": 21,
+    "sessions_this_week": 2,
+    "training_weeks_4x": 2,
+    "days_since_session": 0,
+    "last_session_label": "17 Mar · Lower Squat"
+  },
+  "tasks": {
+    "today": {
+      "tasks": [],
+      "count": 0,
+      "score": 0,
+      "label": "Clear"
+    },
+    "tomorrow": {
+      "tasks": [],
+      "count": 0,
+      "score": 0,
+      "label": "Clear"
+    },
+    "overdue": {
+      "tasks": [],
+      "count": 0
+    },
+    "no_date": {
+      "count": 7
+    },
+    "total_open": 7
+  },
+  "day_plan": {
+    "context": "evening",
+    "generated_at": "21:30",
+    "readiness": 68,
+    "bb": 66,
+    "hrv": 44,
+    "today": {
+      "label": "Clear",
+      "lines": [
+        "Solid day ahead — 2 commitments and a training slot.",
+        "Moderate recovery (readiness 68, battery 66). Train, but keep the top sets honest.",
+        "Gym is in the calendar at 17:30. Keep it.",
+        "Deep work block at 14:00 — protect it from meetings."
+      ],
+      "task_count": 0,
+      "work_shifts": 0,
+      "has_gym": false,
+      "tasks": [],
+      "recovery": "moderate"
+    },
+    "tomorrow": {
+      "label": "Clear",
+      "lines": [
+        "Clear day — good for deep work or extra recovery."
+      ],
+      "task_count": 0,
+      "work_shifts": 0,
+      "has_gym": false,
+      "tasks": [],
+      "recovery": "moderate"
+    }
+  },
+  "health_matrix": {
+    "readiness": 68,
+    "training_signal": 79,
+    "illness_risk": 84,
+    "recovery_debt": 70,
+    "cognitive_load": 74,
+    "calendar_load": 40
+  },
+  "illness_risk": {
+    "score": 0,
+    "factors": [
+      "No significant risk factors today"
+    ]
+  },
+  "bb_trend": [
+    {
+      "date": "2026-03-11",
+      "val": 72,
+      "drain": 38
+    },
+    {
+      "date": "2026-03-12",
+      "val": 61,
+      "drain": 44
+    },
+    {
+      "date": "2026-03-13",
+      "val": 79,
+      "drain": 31
+    },
+    {
+      "date": "2026-03-14",
+      "val": 68,
+      "drain": 40
+    },
+    {
+      "date": "2026-03-15",
+      "val": 83,
+      "drain": 27
+    },
+    {
+      "date": "2026-03-16",
+      "val": 74,
+      "drain": 35
+    },
+    {
+      "date": "2026-03-17",
+      "val": 66,
+      "drain": 22
+    }
+  ],
+  "bb_predicted_wake": 88,
+  "sleep_consistency": 72,
+  "late_night_penalty": false,
+  "training_warning": false,
+  "weekly_training": {
+    "this_week": {
+      "sessions": 2,
+      "upper": 1,
+      "lower": 1,
+      "volume_kg": 8085
+    },
+    "last_week": {
+      "sessions": 4,
+      "upper": 2,
+      "lower": 2,
+      "volume_kg": 19506
+    },
+    "vol_change_pct": 168,
+    "on_track": false
+  },
+  "training_load": {
+    "acute": 410,
+    "chronic": 372,
+    "aerobic_low": 205,
+    "aerobic_low_min": 118,
+    "aerobic_low_max": 306,
+    "aerobic_high": 162,
+    "aerobic_high_min": 148,
+    "aerobic_high_max": 289,
+    "feedback": "PRODUCTIVE"
+  },
+  "_demo": true
+}
