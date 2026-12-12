@@ -469,6 +469,26 @@ check('B9+B2: brief.html ismeretlen freshness-kulcs a figyelmeztetésben sem les
   must(/older data/i.test(html) && html.includes('onerror'), 'a próba nem jelent meg (nem bizonyít)');
   must(!/<img\b/i.test(html), 'nyers <img> a brief figyelmeztetésében');
 });
+// A mérleg heti (2026-12-13 óta): a testösszetétel csak egy kihagyott hét után
+// régi (8 nap felett); a többi forrásra marad a 24 órás küszöb.
+check('B9: index.html heti mérleg — 7,5 napos testösszetétel, minden más friss → nincs sáv', async () => {
+  const el = (await indexWith(aged(1 / 24, {body_comp: stamp(Date.now() - 7.5 * DAY)}))).el('staleBanner');
+  must(el.style.display === 'none', `a heti mérésre is figyelmeztet: ${el.innerHTML.replace(/\s+/g, ' ').slice(0, 200)}`);
+});
+check('B9: index.html kihagyott mérleg-hét — 9,5 napos testösszetétel → piros sáv, body composition 9d', async () => {
+  const h = (await indexWith(aged(1 / 24, {body_comp: stamp(Date.now() - 9.5 * DAY)}))).el('staleBanner').innerHTML;
+  must(h.includes('body composition') && h.includes('(9d)') && h.includes('var(--red)'),
+       `9,5 napnál nincs piros body composition 9d: ${h.replace(/\s+/g, ' ').slice(0, 200)}`);
+});
+check('B9: index.html a többi forrásra marad a 24 óra — 30 órás Garmin → sárga sáv, recovery 1d', async () => {
+  const h = (await indexWith(aged(1 / 24, {garmin: stamp(Date.now() - 30 / 24 * DAY)}))).el('staleBanner').innerHTML;
+  must(h.includes('recovery') && h.includes('(1d)') && h.includes('var(--amber)') && !h.includes('body composition'),
+       `a Garmin-küszöb elmozdult: ${h.replace(/\s+/g, ' ').slice(0, 200)}`);
+});
+check('B9: brief.html heti mérleg — 7,5 napos testösszetételre nincs figyelmeztetés', async () => {
+  const html = (await briefWith(aged(1 / 24, {body_comp: stamp(Date.now() - 7.5 * DAY)}))).el('root').innerHTML;
+  must(html.includes('Readiness') && !/older data/i.test(html), 'a brief a heti mérésre is figyelmeztet, vagy nem rajzolt');
+});
 
 // ── B1+B6: a párosító link (api + kulcs) őrzött átvétele, mindkét lapon ─────────
 // A kulcs csak a # utáni részből jöhet (a fragment nem megy el a szerverre); csak
