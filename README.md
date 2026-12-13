@@ -78,10 +78,14 @@ numbers. Data source resolution is demo → authenticated endpoint → fallback.
 **iPhone widget and morning briefing.** A [Scriptable](https://scriptable.app) script
 (`widget/egeszseg.js`) reads the same authenticated endpoint and draws a home-screen widget —
 small (state, or what's next), medium or large — with one line of state and one sentence of
-advice, in the morning and (after an evening sync) at night. The same script, run by a
-Shortcuts automation at 07:15, posts a notification and returns text for the phone to read
-aloud. Whether it shows the morning or the evening view is decided by the data's own
-timestamp, not the phone's clock, so last night's numbers are never presented as today's.
+advice, in the morning and (after an evening sync) at night. The same script, saved a second
+time under a name containing „reggel” and run by a Shortcuts automation at 07:15, posts a
+notification and returns text for the phone to read aloud. The name is what makes that copy
+notification-only: Scriptable's current Run Script action runs scripts inside the app and passes
+no input, so the script cannot tell the automation from a tap in the app. (Until 2026-12-13 the
+automation ran the main script, which then opened its menu — or, on a locked phone, failed
+because the app could not be opened.) Whether it shows the morning or the evening view is
+decided by the data's own timestamp, not the phone's clock, so last night's numbers are never presented as today's.
 With no data for today, the big number gives way to a small, faint dash; before 07:30 the
 advice says the morning sync is still to come, and from 07:30 — if the phone did reach the
 endpoint and it has nothing newer either — it says the watch has not sent today's data and

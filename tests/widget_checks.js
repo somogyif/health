@@ -61,7 +61,8 @@ function env(opt = {}) {
   const ctx = {
     Color, Font, ListWidget, Request, Notification, Alert, console, LinearGradient, Point, Size, SFSymbol,
     Keychain: {contains: k => rec.kc.has(k), get: k => rec.kc.get(k), set: (k, v) => rec.kc.set(k, v), remove: k => rec.kc.delete(k)},
-    Script: {setWidget: w => { rec.set = w; }, complete: () => { rec.completed++; }, setShortcutOutput: v => { rec.output = v; }},
+    Script: {setWidget: w => { rec.set = w; }, complete: () => { rec.completed++; }, setShortcutOutput: v => { rec.output = v; },
+             name: () => (opt.name == null ? 'Egészség' : opt.name)},
     FileManager: {local: () => ({documentsDirectory: () => '/docs', joinPath: (a, b) => `${a}/${b}`,
       fileExists: p => rec.files.has(p), readString: p => rec.files.get(p), writeString: (p, s) => rec.files.set(p, s)})},
     Pasteboard: {pasteString: () => opt.paste || ''},
@@ -331,6 +332,29 @@ check('Parancsok paraméter nélkül (az újabb iOS csak fájlt enged a mezőbe)
   must(rec.notes.length === 1 && rec.notes[0].title === 'Jó reggelt — közepes nap', `értesítés: ${JSON.stringify(rec.notes)}`);
   must(typeof rec.output === 'string' && rec.output.startsWith('Jó reggelt!'), `kimenet: ${rec.output}`);
   must(!rec.set && !rec.presented.length && !rec.alerts.length, 'menüt vagy widgetet rajzolt a Parancsokban');
+});
+
+// 2026-12-13: a Scriptable mai „Run Script” művelete az appban futtat (config.runsInApp igaz), és
+// bemenet-mezője sincs. A 7:15-ös futás így a menüt nyitotta; zárolt telefonon pedig az app nem
+// nyílhatott meg („The request to open dk.simonbs.Scriptable failed”). A „reggel” nevű példány
+// ezért mindig csak értesít.
+check('a „reggel” nevű példány az appban futva is csak értesít, menü nélkül', async () => {
+  const {api, rec} = await load({now: +MA, keychain: PAROSITVA, fetch: jo(), config: {runsInApp: true}, name: 'Egészség reggel',
+                                  sheet: () => 0});
+  await api.main();
+  must(rec.notes.length === 1 && rec.notes[0].title === 'Jó reggelt — közepes nap', `értesítés: ${JSON.stringify(rec.notes)}`);
+  must(typeof rec.output === 'string' && rec.output.startsWith('Jó reggelt!'), `kimenet: ${rec.output}`);
+  must(!rec.alerts.length && !rec.presented.length && !rec.set, 'menüt vagy előnézetet nyitott: ehhez előtérbe kell az app');
+});
+
+check('a „reggel” név csak a Parancsoknak szól: widgetként rajzol, az „Egészség” az appban menüt ad', async () => {
+  let x = await load({now: +MA, keychain: PAROSITVA, fetch: jo(), config: {runsInWidget: true, widgetFamily: 'medium'},
+                      name: 'Egészség reggel'});
+  await x.api.main();
+  must(x.rec.set && !x.rec.notes.length, 'widgetként értesítést küldött rajzolás helyett');
+  x = await load({now: +MA, keychain: PAROSITVA, fetch: jo(), config: {runsInApp: true}, sheet: () => -1});
+  await x.api.main();
+  must(x.rec.alerts.length === 1 && !x.rec.notes.length, 'az appban megnyitott „Egészség” nem a menüt adta');
 });
 
 check('az appban: menü — előnézet minden méretben, értesítés-próba', async () => {

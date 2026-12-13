@@ -2,10 +2,12 @@
 //
 // Mit tud:
 //  • widget a kezdőképernyőn: kicsi („allapot” vagy „kovetkezo” paraméterrel), közepes, nagy;
-//  • reggeli értesítés + felolvasás szövege: ha a Parancsok (vagy Siri) futtatja — tehát se
-//    widgetként, se az appban —, magától ezt csinálja; paraméter nem kell (az újabb iOS a
-//    „Run Script” paraméter-mezőjébe csak fájlt enged választani). Az „ertesites” paraméter
-//    ettől még működik.
+//  • reggeli értesítés + felolvasás szövege: a 7:15-ös automatizmus a „reggel” nevű példányt
+//    futtatja (ugyanez a fájl „Egészség reggel” néven) — az mindig csak értesít, menü nélkül.
+//    Ok: a Scriptable mai „Run Script” művelete az appban futtat, és bemenetet sem ad át, így
+//    a szkript nem tudja megkülönböztetni az automatizmust attól, hogy az appban megnyitottad.
+//    Ha valami az appon és a widgeten kívül futtatja, név nélkül is értesít; az „ertesites”
+//    paraméter is működik.
 //  • az értesítés végén, új sorban a kamra „Hamarosan lejár”-ja (GET /nutrition, ugyanazzal az
 //    olvasókulccsal; ugyanaz a szabály, mint a kamra.html-ben). A widget KÉPÉN nincs kamra.
 //
@@ -664,7 +666,11 @@ async function main() {
     return;
   }
   // Értesítés-mód: a Parancsok vagy Siri futtatja (se widget, se app), vagy kifejezetten kérték.
-  const ertesitesMod = String(args.shortcutParameter || '').trim() === 'ertesites' || (!config.runsInWidget && !config.runsInApp);
+  // A „reggel” nevű példány (ugyanez a fájl más néven, a 7:15-ös automatizmusnak) mindig csak értesít:
+  // a Scriptable mai „Run Script” művelete az appban futtat, és bemenetet sem ad át. Ezért 2026-12-13-ig
+  // a 7:15-ös futás a menüt nyitotta, zárolt telefonon pedig hibára futott (az app nem nyílhatott meg).
+  const reggeliPeldany = !config.runsInWidget && /reggel/i.test(typeof Script.name === 'function' ? String(Script.name()) : '');
+  const ertesitesMod = reggeliPeldany || String(args.shortcutParameter || '').trim() === 'ertesites' || (!config.runsInWidget && !config.runsInApp);
   // A kamra csak az értesítésbe kell (a widget képe nem változik); a két kérés párhuzamosan megy.
   const [{d, hiba}, k] = await Promise.all([adat(cfg), ertesitesMod ? kamraAdat(cfg) : null]);
   if (ertesitesMod) {
