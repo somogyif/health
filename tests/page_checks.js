@@ -1461,7 +1461,7 @@ async function kamra(doc, o = {}) {
   const p = page('kamra.html', {url: o.url, storage: o.storage || WPAIRED, now: o.now == null ? KNOW : o.now, fetch: srv.fetch, confirm: o.confirm});
   p.fire('DOMContentLoaded');
   await settle();
-  Object.assign(p.run('Kamra').timing, {debounce: 0, lazy: 0, gap: 0, retry: 0, margin: 0, toastOk: 0}, o.timing);   // a valódi értékekre külön ellenőrzés van
+  Object.assign(p.run('Kamra').timing, {debounce: 0, lazy: 0, gap: 0, retry: 0, margin: 0, toastOk: 0, scanTick: 5}, o.timing);   // a valódi értékekre külön ellenőrzés van
   return {p, srv, K: p.run('Kamra'), txt: id => p.el(id).textContent.replace(/\s+/g, ' ').trim(), html: id => p.el(id).innerHTML};
 }
 const noRaw = (html, hol) => must(!/<img\b/i.test(html), `nyers <img> a(z) ${hol} innerHTML-jében: …${html.slice(Math.max(0, html.search(/<img\b/i) - 30), html.search(/<img\b/i) + 50)}…`);
@@ -2028,16 +2028,30 @@ check('kamra demó: a mintaadat a néző mai napjára szól, és nincs benne und
 });
 
 // ── szkennelés ──────────────────────────────────────────────────────────────────
-function camera(p) {
-  const cam = {constraints: null, stopped: 0, tracks: 0};
+// Hamis kamera. A videó 1080×1920-as (álló iPhone, 1080p). o.caps: a sáv getCapabilities()-e,
+// o.supported: a böngésző getSupportedConstraints()-e, o.apply: false = nincs applyConstraints,
+// o.applyFail: az applyConstraints elutasít, o.overconstrained: az első kérés OverconstrainedError.
+function camera(p, o = {}) {
+  const cam = {constraints: null, calls: [], stopped: 0, tracks: 0, applied: [], stream: null};
+  const track = {stop() { cam.stopped++; }};
+  if (o.caps !== undefined) track.getCapabilities = () => o.caps;
+  if (o.apply !== false) track.applyConstraints = async c => {
+    cam.applied.push(c);
+    if (o.applyFail) { const e = new Error('nem megy'); e.name = 'NotReadableError'; throw e; }
+  };
   p.ctx.navigator.mediaDevices = {getUserMedia: async c => {
-    cam.constraints = c; cam.tracks++;
-    return {getTracks: () => [{stop() { cam.stopped++; }}]};
+    cam.calls.push(c); cam.constraints = c;
+    if (o.overconstrained && cam.calls.length === 1) { const e = new Error('nem tudja'); e.name = 'OverconstrainedError'; throw e; }
+    cam.tracks++;
+    return (cam.stream = {getTracks: () => [track], getVideoTracks: () => [track]});
   }};
-  p.el('cam').play = async () => {};
+  if (o.supported) p.ctx.navigator.mediaDevices.getSupportedConstraints = () => o.supported;
+  Object.assign(p.el('cam'), {play: async () => {}, videoWidth: 1080, videoHeight: 1920, readyState: 4});
   return cam;
 }
-check('kamra szkenner: BarcodeDetectorral — hátsó kamera, a kért formátumok, találat után a kamera leáll és keres', async () => {
+// A kamera-kérés: hátsó kamera, 1080p „ideal”-ként (amit nem tud, abból kevesebbet ad, nem hibát).
+const VIDEO_REQ = {video: {facingMode: 'environment', width: {ideal: 1920}, height: {ideal: 1080}}, audio: false};
+check('kamra szkenner: BarcodeDetectorral — hátsó kamera 1080p-vel, csak termék-vonalkód (EAN/UPC, QR nem); találat után a kamera leáll és keres', async () => {
   const {K, p, srv, txt} = await kamra(null, {off: offOk(OFF_TUNA)});
   const cam = camera(p);
   let formats = null, n = 0;
@@ -2049,8 +2063,8 @@ check('kamra szkenner: BarcodeDetectorral — hátsó kamera, a kért formátumo
   await K.startScan();
   for (let i = 0; i < 40 && !srv.off.length; i++) await new Promise(r => setTimeout(r, 25));
   await settle();
-  must(JSON.stringify(cam.constraints) === JSON.stringify({video: {facingMode: 'environment'}, audio: false}), `getUserMedia: ${JSON.stringify(cam.constraints)}`);
-  must(JSON.stringify([...formats].sort()) === JSON.stringify(['ean_13', 'ean_8', 'qr_code', 'upc_a', 'upc_e']), `formátumok: ${formats}`);
+  must(JSON.stringify(cam.constraints) === JSON.stringify(VIDEO_REQ), `getUserMedia: ${JSON.stringify(cam.constraints)}`);
+  must(JSON.stringify([...formats].sort()) === JSON.stringify(['ean_13', 'ean_8', 'upc_a', 'upc_e']), `formátumok: ${formats}`);
   must(srv.off.length === 1 && txt('productCard').includes('Tonhal'), 'a találat után nem keresett');
   must(cam.stopped === 1 && p.el('cam').srcObject === null, `a kamera nem állt le a találat után (${cam.stopped})`);
   const m = n; await new Promise(r => setTimeout(r, 400));
@@ -2067,59 +2081,122 @@ check('kamra szkenner: a lap elrejtésekor (visibilitychange / pagehide) és a L
     must(cam.stopped === 1, `${how}: a kamera nem állt le`);
   }
 });
-check('kamra szkenner: BarcodeDetector nélkül (iPhone Safari) a ZXing CSAK ekkor töltődik: rögzített verzió, sha384 SRI, crossorigin', async () => {
+// ZXing-es (iPhone-os) szkennelés hamis könyvtárral. A lap képkockánként a saját vásznára rajzol
+// (a soron következő szögben elforgatva), és a MultiFormatReader.decodeWithState-tel olvas.
+// z.read(t, szög) = egy sikeres képkocka t kóddal; ha szög meg van adva, csak az abban (vagy a vele
+// 180°-ban) álló képen — így látszik, melyik szögben olvasott. z.decodes: a próbált szögek sora.
+function zxFake(z) {
+  class NotFoundException extends Error {}
+  return {DecodeHintType: {POSSIBLE_FORMATS: 2}, BarcodeFormat: {EAN_13: 7, EAN_8: 6, UPC_A: 14, UPC_E: 15, QR_CODE: 11},
+    NotFoundException, ChecksumException: class extends Error {}, FormatException: class extends Error {},
+    HTMLCanvasElementLuminanceSource: class {
+      constructor(c) { const g = c.getContext('2d'); Object.assign(this, {angle: g.angle, drawn: g.drawn, w: c.width, h: c.height}); }
+    },
+    HybridBinarizer: class { constructor(s) { this.s = s; } },
+    BinaryBitmap: class { constructor(b) { this.b = b; } },
+    MultiFormatReader: class {
+      setHints(h) { z.hints = h; }
+      decodeWithState(bm) {
+        const src = bm.b.s;
+        z.decodes.push(src.angle); z.last = src;
+        if (z.fail) throw z.fail;
+        const fits = z.at == null || (((src.angle - z.at) % 180) + 180) % 180 === 0;
+        if (z.queue.length && fits) { const t = z.queue.shift(); return {getText: () => t}; }
+        throw new NotFoundException();
+      }
+    },
+    // A régi út: ez minden sikeres olvasás után 500 ms-ot vár (a könyvtár forrásában mérve).
+    BrowserMultiFormatReader: class { constructor() { z.browserReader = true; } decodeFromStream() { return new Promise(() => {}); } reset() {} }};
+}
+// A lap vászna az ál-DOM-ban: rögzíti a forgatást és a rajzolást (a hamis olvasó ezt nézi). A létrehozott
+// elemek listája (p.made) a <script> megtalálásához kell.
+function canvasDom(p) {
+  if (p.made) return p.made;
+  const orig = p.ctx.document.createElement, made = p.made = [];
+  p.ctx.document.createElement = tag => {
+    const e = orig(tag); e.tag = tag; made.push(e);
+    if (tag === 'canvas') {
+      const g = {angle: 0, drawn: null, setTransform() { this.angle = 0; }, clearRect() {}, translate() {},
+                 rotate(r) { this.angle += Math.round(r * 180 / Math.PI); }, drawImage(...a) { this.drawn = a; }};
+      e.getContext = () => g;
+    }
+    return e;
+  };
+  return made;
+}
+// Ha a könyvtár már betöltődött (második szkennelés ugyanazon a lapon), nincs új <script>.
+async function zxingScan(K, p, bulk) {
+  const z = {queue: [], decodes: [], at: null, hints: null, fail: null, last: null, browserReader: false, script: null};
+  const made = canvasDom(p), fake = zxFake(z);
+  if (p.ctx.ZXing) { p.ctx.ZXing = fake; await K.startScan(bulk); await settle(); }
+  else {
+    const from = made.length;
+    const run = K.startScan(bulk);
+    for (let i = 0; i < 40 && !made.slice(from).some(e => e.tag === 'script'); i++) await new Promise(r => setTimeout(r, 10));
+    z.script = made.slice(from).find(e => e.tag === 'script');
+    must(z.script, 'nem hozott létre <script> elemet (nem bizonyít)');
+    p.ctx.ZXing = fake;
+    z.script.onload();
+    await run; await settle();
+  }
+  z.read = async (text, at) => {
+    z.at = at == null ? null : at; z.queue.push(text);
+    for (let i = 0; i < 500 && z.queue.length; i++) await new Promise(r => setTimeout(r, 2));
+    must(!z.queue.length, `a(z) ${text} képkockát a lap nem olvasta be (${at == null ? 'bármely' : at + '°-os'} szögben; a próbált szögek: ${z.decodes.slice(-8)})`);
+    await settle();
+  };
+  return z;
+}
+check('kamra szkenner: BarcodeDetector nélkül (iPhone Safari) a ZXing CSAK ekkor töltődik: rögzített verzió, sha384 SRI, crossorigin; csak EAN/UPC-t keres (QR-t nem)', async () => {
   const html = read('kamra.html');
   must(!/<script[^>]+src=["']https?:/i.test(html), 'a lap induláskor külső szkriptet tölt (a könyvtár csak szkenneléskor kell)');
   const {K, p} = await kamra();
-  const cam = camera(p), made = [];
-  const orig = p.ctx.document.createElement;
-  p.ctx.document.createElement = tag => { const e = orig(tag); e.tag = tag; made.push(e); return e; };
-  must(!made.length, 'nem bizonyít');
-  let hints = null, decoded = null, resets = 0;
-  const run = K.startScan();
-  for (let i = 0; i < 40 && !made.some(e => e.tag === 'script'); i++) await new Promise(r => setTimeout(r, 10));
-  const s = made.find(e => e.tag === 'script');
-  must(s, 'nem hozott létre <script> elemet');
+  const cam = camera(p);
+  const z = await zxingScan(K, p), s = z.script;
   must(/^https:\/\/(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com)\/.*@?\d+\.\d+\.\d+\//.test(s.src) && !/latest|@\^|@~/.test(s.src), `forrás: ${s.src}`);
   must(/^sha384-[A-Za-z0-9+/]{64}$/.test(s.integrity) && s.crossOrigin === 'anonymous', `integrity=${s.integrity} crossOrigin=${s.crossOrigin}`);
-  p.ctx.ZXing = {DecodeHintType: {POSSIBLE_FORMATS: 2}, BarcodeFormat: {EAN_13: 7, EAN_8: 6, UPC_A: 14, UPC_E: 15, QR_CODE: 11},
-    BrowserMultiFormatReader: class { constructor(h) { hints = h; } decodeFromStream(st, v, cb) { decoded = cb; return Promise.resolve(); } reset() { resets++; } }};
-  s.onload();
-  await run; await settle();
-  must(p.el('cam').srcObject == null, 'a ZXing-úton a lap maga is rákötötte a kamerát a videóra (a könyvtár dolga — kétszeres csatolásnál elakadhat)');
-  must(decoded && JSON.stringify([...hints.get(2)].sort()) === JSON.stringify([11, 14, 15, 6, 7]), `ZXing formátumok: ${hints && [...hints.get(2)]}`);
-  decoded(null, new Error('NotFoundException'));
-  must(cam.stopped === 0, 'egy üres képkockára leállt');
-  decoded({getText: () => '5990000000001'});
-  await settle();
-  must(cam.stopped === 0 && resets === 0, `egyetlen leolvasásra már leállt (két egyező kell): stopped=${cam.stopped}, reset=${resets}`);
-  decoded({getText: () => '5990000000001'});
-  await settle();
-  must(cam.stopped === 1 && resets >= 1 && p.el('manualForm').hidden === false, `találat után: stopped=${cam.stopped}, reset=${resets}`);
+  must(z.hints && JSON.stringify([...z.hints.get(2)].sort()) === JSON.stringify([14, 15, 6, 7]), `ZXing formátumok: ${z.hints && [...z.hints.get(2)]} (a QR — 11 — nem kell)`);
+  must(p.el('cam').srcObject === cam.stream, 'a lap nem kötötte rá a kamerát a videóra (a saját olvasó-ciklus abból rajzol)');
+  await z.read('5990000000001');
+  must(cam.stopped === 0, `egyetlen leolvasásra már leállt (két egyező kell): stopped=${cam.stopped}`);
+  await z.read('5990000000001');
+  must(cam.stopped === 1 && p.el('manualForm').hidden === false, `találat után: stopped=${cam.stopped}, manualForm.hidden=${p.el('manualForm').hidden}`);
+  const n = z.decodes.length; await new Promise(r => setTimeout(r, 60));
+  must(z.decodes.length === n, `a leállítás után is olvas (${z.decodes.length - n} képkocka)`);
 });
-// ZXing-es (iPhone-os) szkennelés hamis könyvtárral; z.read(t) = egy sikeres képkocka t kóddal.
-// Ha a könyvtár már betöltődött (második szkennelés ugyanazon a lapon), nincs új <script>.
-async function zxingScan(K, p, bulk) {
-  const z = {cb: null, resets: 0};
-  const fake = {DecodeHintType: {POSSIBLE_FORMATS: 2}, BarcodeFormat: {EAN_13: 7, EAN_8: 6, UPC_A: 14, UPC_E: 15, QR_CODE: 11},
-    BrowserMultiFormatReader: class { decodeFromStream(st, v, cb) { z.cb = cb; return Promise.resolve(); } reset() { z.resets++; } }};
-  if (p.ctx.ZXing) { p.ctx.ZXing = fake; await K.startScan(bulk); await settle(); }
-  else {
-    const orig = p.ctx.document.createElement, made = [];
-    p.ctx.document.createElement = tag => { const e = orig(tag); e.tag = tag; made.push(e); return e; };
-    const run = K.startScan(bulk);
-    for (let i = 0; i < 40 && !made.some(e => e.tag === 'script'); i++) await new Promise(r => setTimeout(r, 10));
-    const s = made.find(e => e.tag === 'script');
-    p.ctx.document.createElement = orig;
-    must(s, 'nem hozott létre <script> elemet (nem bizonyít)');
-    p.ctx.ZXing = fake;
-    s.onload();
-    await run; await settle();
+check('kamra szkenner: iPhone-úton a lap maga olvassa a képkockákat (a ZXing decodeFromStream-je minden sikeres olvasás után 500 ms-ot vár) — két egyező olvasás után azonnal megvan', async () => {
+  const real = page('kamra.html', {storage: WPAIRED}).run('Kamra').timing;
+  must(real.scanTick >= 20 && real.scanTick <= 100 && real.shortSpan >= 300 && real.shortSpan <= 1000,
+       `időzítés: két képkocka közt ${real.scanTick} ms, a rövid kódhoz ${real.shortSpan} ms`);
+  const {K, p} = await kamra(null, {timing: {scanTick: real.scanTick}});
+  const cam = camera(p);
+  const z = await zxingScan(K, p);
+  must(!z.browserReader, 'a lap a ZXing decodeFromStream-jét használja — az minden sikeres olvasás után 500 ms-ot vár');
+  const t0 = Date.now();
+  z.queue.push('5990000000001', '5990000000001');
+  for (let i = 0; i < 300 && cam.stopped === 0; i++) await new Promise(r => setTimeout(r, 5));
+  const ms = Date.now() - t0;
+  must(cam.stopped === 1, 'nem lett találat (nem bizonyít)');
+  must(ms < 3 * real.scanTick + 150, `két egyező olvasás után ${ms} ms-mal lett találat (a régi úton legalább 500 ms)`);
+});
+check('kamra szkenner: iPhone-úton a függőleges (90°) és a ferde (45°, 135°) vonalkódot is leolvassa — nem kell fekvőre forgatni; a kép közepéből vett négyzetet olvassa', async () => {
+  const {K, p} = await kamra();
+  const cam = camera(p);
+  let n = 0;
+  for (const at of [90, 45, 135, 0]) {
+    const z = await zxingScan(K, p), code = '599000000001' + n;
+    z.at = at; z.queue.push(code, code);         // a vonalkód a képen marad: két egymás utáni képkocka
+    for (let i = 0; i < 500 && cam.stopped === n; i++) await new Promise(r => setTimeout(r, 2));
+    await settle();
+    n++;
+    must(cam.stopped === n && p.el('codeIn').value === code, `${at}°-ban álló vonalkód: stopped=${cam.stopped}, mező: ${p.el('codeIn').value} (szögek: ${z.decodes.slice(-8)})`);
+    // A sikeres szögnél marad: a második olvasás a következő képkockán, ugyanabban a szögben jön.
+    must(JSON.stringify(z.decodes.slice(-2)) === JSON.stringify([at, at]), `nem maradt a sikeres szögnél: ${z.decodes.slice(-8)}`);
+    const d = z.last.drawn || [], side = d[3], out = d[7];
+    must(d[3] === d[4] && d[1] === (1080 - side) / 2 && d[2] === (1920 - side) / 2 && side <= 1080 && out <= 1000 && z.last.w === out && z.last.h === out,
+         `nem a kép közepéből vett négyzetet olvasta: ${JSON.stringify(d.slice(1))} (vászon ${z.last.w}×${z.last.h})`);
   }
-  must(typeof z.cb === 'function', 'a ZXing nem kapott visszahívást (nem bizonyít)');
-  z.read = async text => { z.cb({getText: () => text}); await settle(); };
-  return z;
-}
+});
 const OFF_OAT = {code: '5701977002961', product_name: 'Oat Barista', brands: "Naturli'",
                  nutriments: {'energy-kcal_100g': 59, proteins_100g: 1, carbohydrates_100g: 6.6, fat_100g: 3}};
 check('kamra szkenner: egyetlen leolvasás nem indít keresést — a valódi iPhone-on látott hamis EAN-8 (21910029 az Oat Barista 5701977002961-je helyett)', async () => {
@@ -2132,17 +2209,20 @@ check('kamra szkenner: egyetlen leolvasás nem indít keresést — a valódi iP
   must(srv.off.length === 0 && cam.stopped === 0, 'egy MÁSIK kód első leolvasására keresett — a számolásnak újra kell kezdődnie');
   await z.read('5701977002961');
   must(srv.off.length === 1 && srv.off[0].includes('/5701977002961?'), `OFF-kérés: ${srv.off}`);
-  must(cam.stopped === 1 && z.resets >= 1, `a kamera nem állt le az egyező leolvasások után (stopped=${cam.stopped}, reset=${z.resets})`);
+  must(cam.stopped === 1, `a kamera nem állt le az egyező leolvasások után (stopped=${cam.stopped})`);
   must(p.el('codeIn').value === '5701977002961' && txt('productCard').includes('Oat Barista'), `mező: ${p.el('codeIn').value}, kártya: ${txt('productCard')}`);
 });
-check('kamra szkenner: a rövid (≤ 8 jegyű) kódot háromszor kell egymás után látni, a hosszút kétszer — a valódi EAN-8 is átmegy; a BarcodeDetector-úton ugyanígy', async () => {
+check('kamra szkenner: a rövid (≤ 8 jegyű) kódot háromszor egymás után ÉS legalább fél másodpercen át kell látni, a hosszút kétszer — a valódi EAN-8 is átmegy; a BarcodeDetector-úton ugyanígy', async () => {
   const {K, p, srv} = await kamra();
   const cam = camera(p);
+  let now = KNOW; p.run('Date').now = () => now;
   const z = await zxingScan(K, p);
-  await z.read('21910029'); await z.read('21910029');
+  await z.read('21910029'); now += 100; await z.read('21910029');
   must(srv.off.length === 0 && cam.stopped === 0, 'egy 8 jegyű kódra két leolvasás már elég volt');
-  await z.read('21910029');
-  must(srv.off.length === 1 && srv.off[0].includes('/21910029?') && cam.stopped === 1, `harmadikra sem keresett: ${srv.off}`);
+  now += 100; await z.read('21910029');
+  must(srv.off.length === 0 && cam.stopped === 0, 'egy 8 jegyű kódra három, 200 ms-on belüli leolvasás már elég volt (az egymás utáni képkockák túl hasonlók: a hamis EAN-8 is ismétlődhet)');
+  now += 300; await z.read('21910029');
+  must(srv.off.length === 1 && srv.off[0].includes('/21910029?') && cam.stopped === 1, `fél másodpercnyi egyező leolvasás után sem keresett: ${srv.off}`);
   const b = await kamra(null, {off: offOk(OFF_TUNA)});      // BarcodeDetector (Android / asztali Chrome)
   camera(b.p);
   const seq = ['21910029', '8004030341234', '8004030341234'];
@@ -2179,6 +2259,105 @@ check('kamra szkenner: ha a BEOLVASOTT kód nincs az OFF-ben, az üzenet kiírja
   must(p.el('manualForm').hidden === false && note.includes('5990000000001') && /vonalkód alatti/.test(note) && /újra/.test(note), `szkennelt kódnál: ${note}`);
   await K.lookup('5990000000002');
   must(!/vonalkód alatti/.test(txt('manualNote')) && /nem található/.test(txt('manualNote')), `beírt kódnál: ${txt('manualNote')}`);
+});
+check('kamra szkenner: Vaku gomb — csak ha a kamera tud vakut; be/ki (applyConstraints torch, a felbontás marad); leálláskor eltűnik; ha nem megy, kiírja és eltűnik', async () => {
+  must(/<button[^>]*\bid="torchBtn"[^>]*\bdata-act="scan-torch"[^>]*\bhidden\b|<button[^>]*\bdata-act="scan-torch"[^>]*\bid="torchBtn"[^>]*\bhidden\b/.test(read('kamra.html')),
+       'nincs alapból rejtett Vaku gomb (id="torchBtn", data-act="scan-torch") a lapon');
+  {
+    const {K, p} = await kamra();
+    const cam = camera(p, {caps: {torch: true}});
+    await zxingScan(K, p);
+    const b = p.el('torchBtn');
+    must(b.hidden === false && b.getAttribute('aria-pressed') === 'false', `vakus kamerán a gomb: hidden=${b.hidden}, pressed=${b.getAttribute('aria-pressed')}`);
+    await K.toggleTorch();
+    const a = cam.applied[0] || {};
+    must(JSON.stringify(a.advanced) === JSON.stringify([{torch: true}]) && JSON.stringify(a.width) === JSON.stringify({ideal: 1920}) && b.getAttribute('aria-pressed') === 'true',
+         `bekapcsolás: ${JSON.stringify(cam.applied)}, pressed=${b.getAttribute('aria-pressed')}`);
+    await K.toggleTorch();
+    must(JSON.stringify((cam.applied[1] || {}).advanced) === JSON.stringify([{torch: false}]) && b.getAttribute('aria-pressed') === 'false', `kikapcsolás: ${JSON.stringify(cam.applied)}`);
+    await K.toggleTorch();
+    K.stopScan();
+    must(b.hidden === true && b.getAttribute('aria-pressed') === 'false', `leállás után: hidden=${b.hidden}, pressed=${b.getAttribute('aria-pressed')}`);
+  }
+  for (const [o, want, mi] of [
+    [{caps: {torch: false}, supported: {torch: true}}, false, 'a kamera nemet mond'],
+    [{caps: {torch: [true, false]}}, true, 'a kamera [true, false]-t ad'],
+    [{caps: {}, supported: {torch: true}}, true, 'a kamera nem mondja meg, a böngésző tudja (iPhone)'],
+    [{caps: {}, supported: {}}, false, 'senki nem mondja, hogy tudja'],
+    [{caps: {torch: true}, apply: false}, false, 'nincs applyConstraints'],
+  ]) {
+    const {K, p} = await kamra();
+    camera(p, o);
+    await zxingScan(K, p);
+    must(p.el('torchBtn').hidden === !want, `${mi}: hidden=${p.el('torchBtn').hidden}`);
+    K.stopScan();
+  }
+  const {K, p, txt} = await kamra();
+  camera(p, {caps: {torch: true}, applyFail: true});
+  await zxingScan(K, p);
+  await K.toggleTorch();
+  must(/vaku/i.test(txt('msg')) && p.el('torchBtn').hidden === true && p.el('torchBtn').getAttribute('aria-pressed') === 'false',
+       `sikertelen kapcsolás: „${txt('msg')}”, hidden=${p.el('torchBtn').hidden}`);
+  K.stopScan();
+});
+check('kamra szkenner: jelzés a beolvasásra — a Szkennelés érintése (nem csak a Bevásárlásé) oldja fel a hangot; találatkor hang, rezgés és „✓ Beolvasva: kód” a képernyő alján', async () => {
+  const {K, p} = await kamra();
+  const cam = camera(p);
+  const snd = {made: 0, resumed: 0, tones: []};
+  p.ctx.AudioContext = class {
+    constructor() { snd.made++; this.currentTime = 0; this.destination = {}; }
+    resume() { snd.resumed++; return Promise.resolve(); }
+    createOscillator() { const o = {frequency: {value: 0}, connect() {}, start() { snd.tones.push(o.frequency.value); }, stop() {}}; return o; }
+    createGain() { return {gain: {value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}}, connect() {}}; }
+  };
+  const vib = []; p.ctx.navigator.vibrate = x => { vib.push(x); return true; };
+  const run = K.startScan();          // az iOS csak az érintés pillanatában (szinkron) engedi feloldani a hangot
+  must(snd.made === 1 && snd.resumed === 1, `a Szkennelés érintése nem oldotta fel a hangot (AudioContext: ${snd.made}, resume: ${snd.resumed})`);
+  K.stopScan(); await run; await settle();
+  const z = await zxingScan(K, p);
+  await z.read('5990000000001');
+  must(!snd.tones.length && !vib.length, `már az első (még el nem fogadott) leolvasásra jelzett: hang=${snd.tones}, rezgés=${JSON.stringify(vib)}`);
+  await z.read('5990000000001');
+  must(cam.stopped === 2 && snd.tones.length === 1 && vib.length === 1, `találatkor: leállt=${cam.stopped}, hang=${snd.tones}, rezgés=${JSON.stringify(vib)}`);
+  const t = p.el('toast');
+  must(t.hidden === false && /^✓ Beolvasva: 5990000000001/.test(t.textContent), `a képernyő alján: „${t.textContent}” (hidden=${t.hidden})`);
+});
+check('kamra szkenner: iPhone-on (rezgés-API nélkül) a Safari kapcsoló-eleme rezeg — egy rejtett <input type=checkbox switch> átkattintása; bevásárlás módban a kép kerete is felvillan', async () => {
+  const {K, p} = await kamra();
+  camera(p);
+  canvasDom(p);
+  const clicks = [], base = p.ctx.document.createElement;
+  p.ctx.document.createElement = tag => { const e = base(tag); if (tag === 'label') e.click = () => clicks.push(e); return e; };
+  let now = KNOW; p.run('Date').now = () => now;
+  const z = await zxingScan(K, p, true);
+  await z.read('5990000000001');
+  must(!clicks.length && p.el('scanBox').dataset.hit === undefined, 'már az első (még el nem fogadott) leolvasásra jelzett');
+  await z.read('5990000000001'); await settle(10);
+  const sw = clicks.length ? clicks[0].children.find(c => c.type === 'checkbox') : null;
+  must(clicks.length === 1 && sw && sw.getAttribute('switch') === '', `kapcsoló-kattintás: ${clicks.length}, ${sw && JSON.stringify(sw.attrs)}`);
+  must(p.el('scanBox').dataset.hit === '1', 'a kép kerete nem villant fel');
+  await new Promise(r => setTimeout(r, 450));
+  must(p.el('scanBox').dataset.hit === undefined, 'a felvillanás kint maradt');
+  K.stopScan();
+});
+check('kamra szkenner: ha a kép sorozatban olvashatatlan (hiba, nem „nincs kód”), a kamera leáll és kiírja — nem pörög némán; az üres képkockák sora viszont nem hiba', async () => {
+  const {K, p, txt} = await kamra();
+  const cam = camera(p);
+  const z = await zxingScan(K, p);
+  for (let i = 0; i < 300 && z.decodes.length < 60; i++) await new Promise(r => setTimeout(r, 2));
+  must(z.decodes.length >= 60 && cam.stopped === 0, `${z.decodes.length} üres képkocka után: stopped=${cam.stopped}`);
+  z.fail = new TypeError('a vászon nem olvasható');
+  for (let i = 0; i < 500 && cam.stopped === 0; i++) await new Promise(r => setTimeout(r, 2));
+  must(cam.stopped === 1 && /nem olvasható/.test(txt('msg')) && /kézzel/.test(txt('msg')), `hiba-sorozat után: stopped=${cam.stopped}, üzenet: ${txt('msg')}`);
+});
+check('kamra szkenner: ha a kamera az 1080p-s kérésre OverconstrainedError-t ad, a sima hátsó kamerával indul újra (nem áll meg)', async () => {
+  const {K, p, txt} = await kamra();
+  const cam = camera(p, {overconstrained: true});
+  const z = await zxingScan(K, p);
+  must(cam.calls.length === 2 && JSON.stringify(cam.calls[0]) === JSON.stringify(VIDEO_REQ) && JSON.stringify(cam.calls[1]) === JSON.stringify({video: {facingMode: 'environment'}, audio: false}),
+       `kérések: ${JSON.stringify(cam.calls)}`);
+  await z.read('5990000000001'); await z.read('5990000000001');
+  must(cam.stopped === 1 && !/nem indult/.test(txt('msg')), `stopped=${cam.stopped}, üzenet: ${txt('msg')}`);
 });
 check('kamra szkenner: kamera nélkül / megtagadott engedélynél érthető üzenet, a kézi vonalkód-bevitel megmarad', async () => {
   const {K, p, txt} = await kamra();
@@ -2995,6 +3174,7 @@ check('kamra bevásárlás: nem termék-kód (QR) kimarad, a kamera fut tovább;
   now += 100; await z.read('8004030341234'); await z.read('8004030341234'); await settle(10);
   must(K.doc().pantry.length === 1, 'a termék nem került a kamrába');
   noRaw(html('bulkBox'), 'futó lista'); noRaw(html('pantryBody'), 'kamra');
+  K.stopScan();
 });
 
 check('kamra bevásárlás: csak író lapon indul — írókulcs nélkül vagy betöltetlen adattal kiírja, miért, és a kamera el sem indul', async () => {

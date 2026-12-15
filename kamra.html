@@ -102,6 +102,7 @@ input,select{font-family:var(--m);font-size:16px;min-width:0;width:100%;min-heig
 
 /* Kamera */
 #cam{width:100%;max-height:46vh;display:block;background:#000;border-radius:var(--rs);object-fit:cover;margin-top:.6rem}
+#scanBox[data-hit="1"] #cam{box-shadow:0 0 0 4px var(--teal)}
 
 /* Termékkártya */
 .pname{font-size:17px;font-weight:600;line-height:1.3}
@@ -171,7 +172,8 @@ input,select{font-family:var(--m);font-size:16px;min-width:0;width:100%;min-heig
       </div>
       <div id="scanBox" hidden>
         <video id="cam" playsinline muted autoplay></video>
-        <div class="row"><span class="unit" style="flex:1 1 0">Tartsd a vonalkódot a kép közepére.</span>
+        <div class="row"><span class="unit" style="flex:1 1 0">Tartsd a vonalkódot a kép közepére — bármilyen szögben.</span>
+          <button type="button" id="torchBtn" data-act="scan-torch" aria-pressed="false" hidden>Vaku</button>
           <button type="button" data-act="scan-stop">Leállítás</button></div>
       </div>
       <div id="bulkBox"></div>
@@ -347,10 +349,13 @@ const WD_HU = {mon: 'hétfő', tue: 'kedd', wed: 'szerda', thu: 'csütörtök', 
 const TKEYS = ['kcal', 'protein_g', 'carbs_g', 'fat_g'];
 // Időzítések (ms): +/− összevonás, a keresés lusta mentése, két írás közti szünet, 429 utáni várakozás.
 // retryMax: a szerver Retry-After-jának plafonja; margin: ráhagyás a Retry-After-re.
-const T = {debounce: 1000, lazy: 4000, gap: 2100, retry: 2500, retryMax: 10000, margin: 300, again: 1500, toastOk: 3500};
+const T = {debounce: 1000, lazy: 4000, gap: 2100, retry: 2500, retryMax: 10000, margin: 300, again: 1500, toastOk: 3500,
+           scanTick: 60, shortSpan: 500, flash: 350};
 // again: bevásárlás módban ugyanazt a kódot csak ennyi ms szünet után számoljuk újra (a kézben
 // tartott dobozt a kamera folyamatosan olvassa — azt nem számoljuk többször).
 // toastOk: ennyi ideig látszik a képernyő alján a sikeres mentés jelzése (a sikertelené kint marad).
+// scanTick: szkenneléskor két képkocka-olvasás közti szünet; shortSpan: a rövid (≤ 8 jegyű) kódot
+// legalább ennyi ideig kell egyezően látni; flash: bevásárlás módban ennyi ideig villan a kép kerete.
 const SOON = 3;                            // ennyi napon belül lejáró tétel kerül a „Hamarosan lejár”-ba
 const PENDING_NAME = 'Ismeretlen termék';  // a szkennelt, még kitöltetlen (Rendezendő) termék neve
 
@@ -1220,18 +1225,31 @@ function saveTargets() {
 }
 
 // ── szkennelés ──────────────────────────────────────────────────────────────────
-const WANT = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'qr_code'];
-const scan = {gen: 0, on: false, stream: null, timer: null, reader: null, last: '', seen: 0, bulk: false, held: new Map()};
+// Csak termék-vonalkód (EAN/UPC). QR-t nem keresünk: képkockánként az a legdrágább lépés, és a
+// kamra vonalkód-számmal keres — QR-ből úgysem lesz termék.
+const WANT = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
+// 1080p-t kérünk, de csak „ideal”-ként (amit a kamera nem tud, abból kevesebbet ad, nem hibát):
+// a 640×480-as alapképen a vonalkód csak egészen közelről elég nagy, ott viszont sok telefon már
+// nem fókuszál. Ha a kamera mégis OverconstrainedError-t ad, a sima kéréssel indulunk újra.
+const SIZE = {width: {ideal: 1920}, height: {ideal: 1080}};
+// A ZXing-úton (iPhone) képkockánként EGY szögben olvasunk, ebben a sorrendben körbe, és a sikeres
+// szögnél maradunk. A sor-olvasó kb. ±30°-ig bírja a dőlést, így a négy szög minden állást lefed
+// (a fordítottat — 180°, 270° — maga az olvasó is megpróbálja).
+const ANGLES = [0, 90, 45, 135];
+const scan = {gen: 0, on: false, stream: null, track: null, size: null, timer: null, last: '', seen: 0, since: 0,
+              bulk: false, held: new Map(), turn: 0, errs: 0, canvas: null, torch: false, torchOk: false, flashT: null};
 // Egyetlen leolvasás nem elég (2026-11-17, valódi iPhone): az Oat Barista 5701977002961-es
 // kódjából a ZXing egy képkockán ellenőrzőjegyre is stimmelő, de hamis EAN-8-at olvasott
 // (21910029). Ezért ugyanazt a kódot egymás után többször kell látni: a hosszút kétszer, a
-// rövidet (≤ 8 jegy — EAN-8 / UPC-E, a hosszú kód csonka olvasata is ilyen) háromszor.
-// Egy közbeeső MÁSIK kód újraindítja a számolást. (A ZXing két sikeres olvasás között 500 ms-ot vár.)
+// rövidet (≤ 8 jegy — EAN-8 / UPC-E, a hosszú kód csonka olvasata is ilyen) háromszor, ÉS
+// legalább T.shortSpan ms-on át. (Régen ezt a szórást a ZXing két olvasás közti 500 ms-a adta;
+// a mostani gyors ciklus egymás utáni képkockái túl hasonlók, a hamis olvasat is ismétlődhet.)
+// Egy közbeeső MÁSIK kód újraindítja a számolást.
 function agreed(text) {
-  const code = String(text == null ? '' : text).trim();
+  const code = String(text == null ? '' : text).trim(), now = Date.now();
   if (!code) return false;
-  if (code === scan.last) scan.seen++; else { scan.last = code; scan.seen = 1; }
-  return scan.seen >= (/^\d{1,8}$/.test(code) ? 3 : 2);
+  if (code === scan.last) scan.seen++; else { scan.last = code; scan.seen = 1; scan.since = now; }
+  return /^\d{1,8}$/.test(code) ? scan.seen >= 3 && now - scan.since >= T.shortSpan : scan.seen >= 2;
 }
 let zxLoading = null;
 function loadZXing() {
@@ -1249,8 +1267,9 @@ function stopScan() {
   const wasBulk = scan.bulk;
   scan.gen++; scan.on = false; scan.bulk = false; scan.last = ''; scan.seen = 0; scan.held = new Map();
   clearTimeout(scan.timer); scan.timer = null;
-  if (scan.reader) { try { scan.reader.reset(); } catch (e) {} scan.reader = null; }
   if (scan.stream) { try { scan.stream.getTracks().forEach(t => t.stop()); } catch (e) {} scan.stream = null; }
+  scan.track = null; scan.torch = false; scan.torchOk = false; scan.canvas = null;   // a leállított kamerával a vaku is kialszik
+  torchButton();
   const v = $('cam');
   try { if (v.pause) v.pause(); } catch (e) {}
   v.srcObject = null;
@@ -1258,24 +1277,84 @@ function stopScan() {
   if (wasBulk) { S.bulk.on = false; draw(); if (Q.pending.length && !Q.unsaved) kick(); }   // a kör végén azonnal mentünk
 }
 
-// ── bevásárlás mód: a kamera bekapcsolva marad, minden egyező beolvasás +1 csomag ──
-// Hangjelzés csak a Bevásárlás gomb érintése után (az iOS csak érintésre engedi a hangot);
-// ahol nincs hang vagy rezgés (iPhone: rezgés nincs), a futó lista a visszajelzés.
+// ── vaku (zseblámpa) ── ahol a böngésző és a kamera engedi: Android Chrome és az újabb iPhone
+// Safari (applyConstraints torch). Ha a kamera kifejezetten nemet mond (torch: false), nincs gomb;
+// ha nem mondja meg (iPhone), a böngésző getSupportedConstraints()-e dönt. Az iPhone getSettings()-e
+// a vaku állapotát rosszul adja vissza (WebKit 280970), ezért a sajátunkat tartjuk.
+function torchable(track) {
+  try {
+    if (!track || typeof track.applyConstraints !== 'function') return false;
+    const c = typeof track.getCapabilities === 'function' ? track.getCapabilities() : null;
+    if (c && 'torch' in c) return c.torch === true || (Array.isArray(c.torch) && c.torch.includes(true));
+    const md = navigator.mediaDevices, s = md && typeof md.getSupportedConstraints === 'function' ? md.getSupportedConstraints() : null;
+    return !!(s && s.torch);
+  } catch (e) { return false; }
+}
+function torchButton() {
+  const b = $('torchBtn');
+  b.hidden = !(scan.on && scan.track && scan.torchOk);
+  b.setAttribute('aria-pressed', scan.torch ? 'true' : 'false');
+}
+async function toggleTorch() {
+  const t = scan.track, gen = scan.gen;
+  if (!scan.on || !t || !scan.torchOk) return false;
+  const want = !scan.torch;
+  try {
+    // A felbontás-kérést is újra megadjuk: az applyConstraints a korábbi kérést lecseréli.
+    await t.applyConstraints({...(scan.size || {}), advanced: [{torch: want}]});
+    if (scan.gen !== gen) return false;
+    scan.torch = want;
+  } catch (e) {
+    if (scan.gen !== gen) return false;
+    scan.torch = false; scan.torchOk = false;
+    say('A vaku ezen a kamerán nem kapcsolható be.');
+  }
+  torchButton();
+  return scan.torch;
+}
+
+// ── jelzés egy elfogadott leolvasásra ── hang (ha a Szkennelés / Bevásárlás érintése feloldotta,
+// és a telefon nincs némítva), rezgés, és látható jelzés (egyszeri szkennelésnél a képernyő alján,
+// bevásárlás módban a kép kerete is felvillan). A hang csak érintésre oldható fel (iOS).
 const sound = {ctx: null};
 function unlockSound() {
   try { const A = window.AudioContext || window.webkitAudioContext; if (A && !sound.ctx) sound.ctx = new A(); if (sound.ctx && sound.ctx.resume) sound.ctx.resume(); }
   catch (e) { sound.ctx = null; }
 }
+// low: mély hang — a bevásárlásban ismeretlen termék (a Rendezendőbe ment).
 function beep(low) {
-  try { if (navigator.vibrate) navigator.vibrate(low ? [60, 60, 60] : 60); } catch (e) {}
   try {
     const c = sound.ctx;
     if (!c) return;
-    const o = c.createOscillator(), g = c.createGain();
-    o.frequency.value = low ? 440 : 880; g.gain.value = 0.08;
-    o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.12);
+    const t0 = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = low ? 520 : 1250;
+    g.gain.setValueAtTime(0.2, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.15);
+    o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + 0.15);
   } catch (e) {}
 }
+// Rezgés: Androidon navigator.vibrate. Az iPhone-on ilyen nincs; ott a Safari a kapcsoló-elem
+// (<input type=checkbox switch>) átkattintásakor rezeg (iOS 17.4-től) — egy rejtettet kattintunk át.
+// Hogy egy adott iOS-verzió ezt engedi-e, nem tudjuk; ha nem, nem történik semmi.
+function buzz() {
+  try { if (typeof navigator.vibrate === 'function') { navigator.vibrate(60); return; } } catch (e) {}
+  try {
+    const l = document.createElement('label'), i = document.createElement('input');
+    i.type = 'checkbox'; i.setAttribute('switch', ''); l.appendChild(i);
+    l.setAttribute('aria-hidden', 'true'); l.style.display = 'none';
+    document.body.appendChild(l);
+    if (typeof l.click === 'function') l.click();
+    l.remove();
+  } catch (e) {}
+}
+function signal() { beep(false); buzz(); }
+function flash() {
+  const b = $('scanBox');
+  b.dataset.hit = '1';
+  clearTimeout(scan.flashT);
+  scan.flashT = setTimeout(() => { delete b.dataset.hit; }, T.flash);
+}
+
+// ── bevásárlás mód: a kamera bekapcsolva marad, minden egyező beolvasás +1 csomag ──
 const pendingProduct = () => ({name: PENDING_NAME, brand: null, per100: {kcal: null, protein: null, carbs: null, fat: null},
                                pack_g: null, serving_g: null, source: 'pending', added: today()});
 // Egy kép-olvasat bevásárlás módban. A kézben tartott (épp elfogadott) kódot a kamera újra és újra
@@ -1288,6 +1367,7 @@ function bulkRead(text) {
   if (!agreed(code)) return;
   scan.last = ''; scan.seen = 0;
   scan.held.set(code, now);
+  if (/^\d{6,14}$/.test(code)) { signal(); flash(); }
   bulkAdd(code);
 }
 // +1 csomag a kamrába. Ismert termék azonnal; ismeretlen kódnál OFF-keresés, és ha ott sincs (vagy
@@ -1301,7 +1381,7 @@ function bulkAdd(code) {
     if (!p) { const r = await offFind(code); p = r.p; if (p) S.found[code] = p; }
     const c = pantryPut(code, p || pendingProduct(), 'pack', 1, 'tap');
     e.state = !p || isPend(p) ? 'pending' : 'ok';
-    if (c.ok) { e.n++; e.ids.push(c.id); beep(e.state === 'pending'); }
+    if (c.ok) { e.n++; e.ids.push(c.id); if (e.state === 'pending') beep(true); }
     draw();
     return c.ok;
   }).catch(() => { say('Váratlan hiba a bevásárlás közben — ez a csomag nem került a kamrába. Próbáld a +1-gyel.'); return false; });
@@ -1319,8 +1399,60 @@ function bulkUndo(code) {
 function hit(text) {
   stopScan();                                    // találat után a kamera azonnal leáll
   const code = String(text == null ? '' : text).trim();
+  signal();
+  ++TOAST.seq;                                   // egy korábbi lépés későn érkező sikere ne takarja el
+  toast('✓ Beolvasva: ' + code.slice(0, 64), 'ok', T.toastOk);
   $('codeIn').value = /^\d{6,14}$/.test(code) ? code : '';
   return lookup(code, true);
+}
+
+// Egy képkocka a ZXing-gel (iPhone Safari, ahol nincs BarcodeDetector). A kép közepéből vett
+// négyzetet a soron következő szögben elforgatva a saját vásznunkra rajzoljuk, és azt olvassuk.
+// Nem a könyvtár decodeFromStream-jét használjuk: az minden sikeres olvasás után 500 ms-ot vár,
+// a teljes képkockán QR-t is keres, és csak a fekvő vonalkódot látja (2026-12-15, Feri: „lassú”,
+// „mindig fekvőre kell forgatnom”). A 0,85: a képernyőn látott rész nagyja; az 1000 px a felső határ.
+function zxFrame(Z, reader, v) {
+  const vw = v.videoWidth, vh = v.videoHeight;
+  if (!vw || !vh) return null;                                    // a videó még nem ad képet
+  const side = Math.round(Math.min(vw, vh) * 0.85), out = Math.min(side, 1000);
+  const c = scan.canvas || (scan.canvas = document.createElement('canvas'));
+  if (c.width !== out || c.height !== out) { c.width = out; c.height = out; }
+  const g = c.getContext('2d', {willReadFrequently: true});
+  const angle = ANGLES[scan.turn % ANGLES.length];
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, out, out);                                    // az elforgatott kép sarkai üresek (= fehér)
+  g.translate(out / 2, out / 2);
+  if (angle) g.rotate(angle * Math.PI / 180);
+  g.drawImage(v, (vw - side) / 2, (vh - side) / 2, side, side, -out / 2, -out / 2, out, out);
+  try {
+    const r = reader.decodeWithState(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(c))));
+    return r ? r.getText() : null;
+  } catch (e) {
+    if (e instanceof Z.NotFoundException) { scan.turn = (scan.turn + 1) % ANGLES.length; return null; }   // nincs kód a képen: jön a következő szög
+    throw e;
+  }
+}
+// Az olvasó-ciklus (mindkét úton): képkockánként egy kísérlet, köztük T.scanTick ms szünet.
+// A „nincs kód a képen” nem hiba. A valódi hiba viszont nem pöröghet némán a háttérben: ha
+// sorozatban ismétlődik (a kép nem olvasható), a kamera leáll, és a lap kiírja.
+function readLoop(gen, read) {
+  const stale = () => scan.gen !== gen;
+  const tick = async () => {
+    if (stale()) return;
+    let t = null;
+    try { t = await read(); scan.errs = 0; }
+    catch (e) {
+      if (stale()) return;
+      if (++scan.errs >= 25) { stopScan(); say('A kamera képe nem olvasható. Írd be a vonalkódot kézzel.'); return; }
+    }
+    if (stale()) return;
+    if (t != null && String(t).trim()) {
+      if (scan.bulk) bulkRead(t);
+      else if (agreed(t)) { hit(t); return; }
+    }
+    scan.timer = setTimeout(tick, T.scanTick);
+  };
+  tick();
 }
 async function startScan(bulk) {
   if (scan.on) return;
@@ -1330,56 +1462,52 @@ async function startScan(bulk) {
                                                        : 'A bevásárlás csak betöltött adattal indul (párosítás vagy Újratöltés).');
   scan.bulk = !!bulk; scan.held = new Map();
   S.bulk = {on: !!bulk, list: []};
-  if (bulk) { unlockSound(); draw(); }
+  unlockSound();                                 // még az érintésen belül (az iOS csak így engedi a hangot)
+  if (bulk) draw();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
     return say('Ez a böngésző itt nem ad kamerát. Írd be a vonalkódot kézzel.');
-  scan.on = true;
+  scan.on = true; scan.turn = 0; scan.errs = 0;
   const gen = ++scan.gen, stale = () => scan.gen !== gen;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}, audio: false});
+    let stream, size = SIZE;
+    try { stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', ...SIZE}, audio: false}); }
+    catch (e) {
+      if (!e || e.name !== 'OverconstrainedError' || stale()) throw e;
+      size = null;
+      stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}, audio: false});
+    }
     if (stale()) { stream.getTracks().forEach(t => t.stop()); return; }
-    scan.stream = stream;
+    scan.stream = stream; scan.size = size;
+    scan.track = (typeof stream.getVideoTracks === 'function' ? stream.getVideoTracks() : stream.getTracks())[0] || null;
+    scan.torchOk = torchable(scan.track);
     const v = $('cam');
     $('scanBox').hidden = false;
+    torchButton();
     v.muted = true; v.setAttribute('playsinline', '');
+    v.srcObject = stream;
+    try { if (v.play) await v.play(); } catch (e) {}
+    if (stale()) return;
     let formats = [];
     if (typeof BarcodeDetector !== 'undefined') {
       try { const sup = await BarcodeDetector.getSupportedFormats(); formats = WANT.filter(f => sup.includes(f)); } catch (e) {}
     }
     if (stale()) return;
-    if (formats.length) {
-      v.srcObject = stream;
-      try { if (v.play) await v.play(); } catch (e) {}
-      if (stale()) return;
+    if (formats.length) {                        // Android / asztali Chrome: a beépített felismerő minden szögben olvas
       const det = new BarcodeDetector({formats});
-      const tick = async () => {
-        if (stale()) return;
-        try {
-          const r = await det.detect(v);
-          if (stale()) return;
-          if (r && r.length && r[0].rawValue != null) {
-            if (scan.bulk) bulkRead(r[0].rawValue);
-            else if (agreed(r[0].rawValue)) { hit(r[0].rawValue); return; }
-          }
-        } catch (e) { /* a videó még nem kész — a következő körben újra */ }
-        scan.timer = setTimeout(tick, 200);
-      };
-      tick();
+      readLoop(gen, async () => {
+        if (!v.videoWidth) return null;          // a videó még nem ad képet
+        const r = await det.detect(v);
+        return r && r.length && r[0].rawValue != null ? r[0].rawValue : null;
+      });
       return;
     }
-    // iPhone Safari: nincs BarcodeDetector. Itt a videóra a ZXing köti rá a kamerát
-    // (decodeFromStream) — ha előtte mi is rákötnénk, a lejátszás-eseményére hiába várna.
+    // iPhone Safari: nincs BarcodeDetector — a ZXing olvas, képkockánként a saját vásznunkról.
     await loadZXing();
     if (stale()) return;
     const Z = window.ZXing, F = Z.BarcodeFormat;
-    const hints = new Map([[Z.DecodeHintType.POSSIBLE_FORMATS, [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.QR_CODE]]]);
-    scan.reader = new Z.BrowserMultiFormatReader(hints);
-    Promise.resolve(scan.reader.decodeFromStream(stream, v, (res, err) => {
-      if (stale() || !res) return;               // a találat nélküli képkocka nem hiba
-      const t = res.getText();
-      if (scan.bulk) bulkRead(t);
-      else if (agreed(t)) hit(t);
-    })).catch(() => { if (!stale()) { stopScan(); say('A kamera képe nem olvasható. Írd be a vonalkódot kézzel.'); } });
+    const reader = new Z.MultiFormatReader();
+    reader.setHints(new Map([[Z.DecodeHintType.POSSIBLE_FORMATS, [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E]]]));
+    readLoop(gen, () => zxFrame(Z, reader, v));
   } catch (e) {
     if (stale()) return;
     stopScan();
@@ -1435,6 +1563,7 @@ const ACTS = {
   'item-close': () => { $('itemForm').hidden = true; },
   'todo-fill': code => lookup(code),
   'scan-stop': () => stopScan(),
+  'scan-torch': () => toggleTorch(),
   'lookup': () => lookup($('codeIn').value),
   'manual-open': () => openManual('', ''),
   'manual-close': () => { $('manualForm').hidden = true; },
@@ -1476,7 +1605,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target &&
 
 // Tesztekhez és hibakereséshez — a lap gombjai ugyanezeket hívják.
 const Kamra = {offToProduct, macros, totals, weekday, weekDates, lookup, saveManual, addPantry, pantryStep, pantryRemove, eat, logDelete,
-               setDay, maintenanceWeek, openTargets, saveTargets, startScan, stopScan, load, flush: () => kick(), timing: T, doc: () => S.doc,
+               setDay, maintenanceWeek, openTargets, saveTargets, startScan, stopScan, toggleTorch, load, flush: () => kick(), timing: T, doc: () => S.doc,
                kindFromTags, shelfGuide, expiry, daysLeft, openPack, openItem, saveItem, bulkAdd, bulkUndo, SHELF};
 
 window.addEventListener('DOMContentLoaded', () => {
