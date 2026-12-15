@@ -347,10 +347,10 @@ const WD_HU = {mon: 'hétfő', tue: 'kedd', wed: 'szerda', thu: 'csütörtök', 
 const TKEYS = ['kcal', 'protein_g', 'carbs_g', 'fat_g'];
 // Időzítések (ms): +/− összevonás, a keresés lusta mentése, két írás közti szünet, 429 utáni várakozás.
 // retryMax: a szerver Retry-After-jának plafonja; margin: ráhagyás a Retry-After-re.
-const T = {debounce: 1000, lazy: 4000, gap: 2100, retry: 2500, retryMax: 10000, margin: 300, again: 1500, toastOk: 3500, toastBad: 9000};
+const T = {debounce: 1000, lazy: 4000, gap: 2100, retry: 2500, retryMax: 10000, margin: 300, again: 1500, toastOk: 3500};
 // again: bevásárlás módban ugyanazt a kódot csak ennyi ms szünet után számoljuk újra (a kézben
 // tartott dobozt a kamera folyamatosan olvassa — azt nem számoljuk többször).
-// toastOk / toastBad: ennyi ideig látszik a képernyő alján a sikeres / a sikertelen mentés jelzése.
+// toastOk: ennyi ideig látszik a képernyő alján a sikeres mentés jelzése (a sikertelené kint marad).
 const SOON = 3;                            // ennyi napon belül lejáró tétel kerül a „Hamarosan lejár”-ba
 const PENDING_NAME = 'Ismeretlen termék';  // a szkennelt, még kitöltetlen (Rendezendő) termék neve
 
@@ -545,7 +545,7 @@ const nope = text => { say(text); return Promise.resolve(false); };
 // A #msg a lap tetején áll: telefonon, legörgetve, a gombnál nem látszik (Feri, 2026-12-15:
 // „rányomok, de nem tudom, bekerült-e”). Minden lépés után a toast a SZERVER válaszát mutatja:
 // „… — mentés…”, majd „✓ … — mentve” vagy „✗ … — NINCS mentve”. Csak textContent: a név külső szöveg.
-const TOAST = {timer: null};
+const TOAST = {timer: null, seq: 0};
 function toast(text, tone, ms) {
   const el = $('toast');
   clearTimeout(TOAST.timer); TOAST.timer = null;
@@ -554,13 +554,19 @@ function toast(text, tone, ms) {
 }
 // done: a lépés mentésének ígérete (a change()-ből); null a demóban, ahol semmi nem mentődik.
 // label: szöveg, vagy függvény, ha a lépés maga dönti el a szöveget (a change() már lefuttatta).
+// Gyors egymásutánban (bevásárlás mód) egy régebbi lépés sikere nem írja felül az újabb „mentés…”-ét:
+// a sor sorrendben ment, az újabb sikere a régebbit is jelenti. A hiba viszont mindig kiíródik, és
+// kint marad — a lap magától nem próbálkozik újra, csak a Mentés újra vagy egy újabb lépés után.
 function feedback(label, done) {
   const l = typeof label === 'function' ? label() : label;
   const what = l ? String(l).slice(0, 240) : '';
+  const mine = ++TOAST.seq;
   if (!done) { toast('✓ ' + (what || 'Kész') + ' (demó — nem mentődik)', 'ok', T.toastOk); return; }
   toast(what ? what + ' — mentés…' : 'Mentés…', 'wait', 0);
-  done.then(ok => (ok ? toast(what ? '✓ ' + what + ' — mentve' : '✓ Mentve', 'ok', T.toastOk)
-                      : toast('✗ ' + (what ? what + ' — ' : '') + 'NINCS mentve. A részletek a lap tetején.', 'bad', T.toastBad)));
+  done.then(ok => {
+    if (!ok) toast('✗ ' + (what ? what + ' — ' : '') + 'NINCS mentve. A lap tetején: Mentés újra.', 'bad', 0);
+    else if (mine === TOAST.seq) toast(what ? '✓ ' + what + ' — mentve' : '✓ Mentve', 'ok', T.toastOk);
+  });
 }
 const szam = v => String(r1(v)).replace('.', ',');
 const mennyi = (qty, unit) => szam(qty) + (unit === 'g' ? ' g' : ' csomag');

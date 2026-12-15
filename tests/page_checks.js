@@ -1461,7 +1461,7 @@ async function kamra(doc, o = {}) {
   const p = page('kamra.html', {url: o.url, storage: o.storage || WPAIRED, now: o.now == null ? KNOW : o.now, fetch: srv.fetch, confirm: o.confirm});
   p.fire('DOMContentLoaded');
   await settle();
-  Object.assign(p.run('Kamra').timing, {debounce: 0, lazy: 0, gap: 0, retry: 0, margin: 0, toastOk: 0, toastBad: 0}, o.timing);   // a valódi értékekre külön ellenőrzés van
+  Object.assign(p.run('Kamra').timing, {debounce: 0, lazy: 0, gap: 0, retry: 0, margin: 0, toastOk: 0}, o.timing);   // a valódi értékekre külön ellenőrzés van
   return {p, srv, K: p.run('Kamra'), txt: id => p.el(id).textContent.replace(/\s+/g, ' ').trim(), html: id => p.el(id).innerHTML};
 }
 const noRaw = (html, hol) => must(!/<img\b/i.test(html), `nyers <img> a(z) ${hol} innerHTML-jében: …${html.slice(Math.max(0, html.search(/<img\b/i) - 30), html.search(/<img\b/i) + 50)}…`);
@@ -2609,7 +2609,7 @@ async function kamraOnWorker(worker, o = {}) {
   const w = workerWorld(worker, o);
   const p = page('kamra.html', {storage: o.storage || WPAIRED, now: KNOW, fetch: w.fetch, confirm: true});
   p.fire('DOMContentLoaded'); await settle(8);
-  Object.assign(p.run('Kamra').timing, {debounce: 0, lazy: 0, gap: 0, retry: 0, margin: 0, retryMax: 60, toastOk: 0, toastBad: 0}, o.timing);
+  Object.assign(p.run('Kamra').timing, {debounce: 0, lazy: 0, gap: 0, retry: 0, margin: 0, retryMax: 60, toastOk: 0}, o.timing);
   return {w, p, K: p.run('Kamra'), txt: id => p.el(id).textContent.replace(/\s+/g, ' ').trim()};
 }
 check('valódi Worker: egy teljes munkamenet MINDEN írására 200 jön, és a rev lépésenként nő (üres dokumentumtól, targets: null-lal indulva)', async () => {
@@ -2888,13 +2888,24 @@ check('kamra visszajelzés: a Kamrába után a képernyő alján (toast) a szerv
   must(/összesen 3 csomag\)/.test(t().textContent) && K.doc().pantry.filter(x => x.unit === 'pack').length === 2, `a dátumos mellé: „${t().textContent}”`);
 });
 
-check('kamra visszajelzés: ha a mentés nem sikerül, a toast „✗ … NINCS mentve”; a Mentés újra sikere után „✓ Mentve”', async () => {
-  const {K, p, srv} = await kamra({...emptyDoc(), products: {'111111': TUNA}}, {putSeq: [500]});
+check('kamra visszajelzés: ha a mentés nem sikerül, a toast „✗ … NINCS mentve”, és kint marad; a Mentés újra sikere után „✓ Mentve”', async () => {
+  const {K, p, srv} = await kamra({...emptyDoc(), products: {'111111': TUNA}}, {putSeq: [500], timing: {toastOk: 5}});
   await K.addPantry('111111', 'pack', 1); await settle(10);
+  await new Promise(r => setTimeout(r, 30));
   const t = p.el('toast').textContent;
-  must(t.startsWith('✗') && /NINCS mentve/.test(t) && srv.doc.pantry.length === 0, `hibánál: „${t}”`);
+  must(t.startsWith('✗') && /NINCS mentve/.test(t) && !p.el('toast').hidden && srv.doc.pantry.length === 0, `hibánál: „${t}” (rejtve: ${p.el('toast').hidden})`);
   await K.flush(); await settle(10);
   must(srv.doc.pantry.length === 1 && p.el('toast').textContent.startsWith('✓'), `az újrapróba után: „${p.el('toast').textContent}” (${srv.doc.pantry.length} tétel)`);
+});
+
+check('kamra visszajelzés: gyors egymásutánban a régebbi lépés sikere nem takarja el az újabb „mentés…”-ét; a végén az újabb „mentve”', async () => {
+  const {K, p, srv} = await kamra({...emptyDoc(), products: {'111111': TUNA, '222222': MILK}});
+  const a = K.addPantry('111111', 'pack', 1), b = K.addPantry('222222', 'pack', 1);
+  await a;
+  must(p.el('toast').textContent === 'Kamrába: Friss tej 2,8% (összesen 1 csomag) — mentés…', `az első mentése után: „${p.el('toast').textContent}”`);
+  await b; await settle(10);
+  must(p.el('toast').textContent === '✓ Kamrába: Friss tej 2,8% (összesen 1 csomag) — mentve' && srv.doc.pantry.length === 2,
+       `a végén: „${p.el('toast').textContent}” (${srv.doc.pantry.length} tétel)`);
 });
 
 check('kamra visszajelzés: a Dátumok…, a Kézi felvitel és a lista Megettem…-je a képernyőre görgeti, ami megnyílt; a dátumok mentése után toast', async () => {
