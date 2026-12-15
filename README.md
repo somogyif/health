@@ -271,19 +271,34 @@ the pantry, a per-day food log, and daily targets for four day types (strength, 
 rest, maintenance) with a weekly schedule and per-day overrides. `?demo=1` shows invented
 sample data and never writes.
 
-- *Scanning.* The rear camera decodes EAN-13/EAN-8/UPC-A/UPC-E/QR with the browser's
-  `BarcodeDetector` where it exists. iPhone Safari has none, so there the page loads
-  `@zxing/library` 0.21.3 from jsDelivr — lazily, only when a scan starts, pinned and
-  with an SRI hash. A code counts as a hit only after the same value is read twice in a
-  row (three times for codes of 8 digits or fewer): on a real iPhone, ZXing once turned
-  a 13-digit EAN into a wrong 8-digit one that still passed the check digit. The camera
-  stops on a hit and when the page is hidden. A typed barcode works without a camera.
+- *Scanning.* Only product barcodes are decoded: EAN-13/EAN-8/UPC-A/UPC-E, no QR. The
+  rear camera is asked for 1080p as an ideal, so a camera that cannot do it gives less
+  instead of an error (an OverconstrainedError retries with the plain request). Where the
+  browser has `BarcodeDetector`, it does the decoding. iPhone Safari has none, so there the
+  page loads `@zxing/library` 0.21.3 from jsDelivr — lazily, only when a scan starts, pinned
+  and with an SRI hash — and reads the frames itself: a square from the middle of the
+  picture, drawn onto its own canvas at 0°, 90°, 45° or 135°, one angle per frame about
+  every 60 ms, staying on the angle that worked. A barcode therefore reads at any angle.
+  (The library's own `decodeFromStream` waited 500 ms after every successful read, searched
+  the whole frame for QR codes too, and only saw barcodes tilted less than about 25°.)
+  A code counts as a hit only after the same value is read twice in a row; codes of 8
+  digits or fewer need three reads over at least half a second. On a real iPhone, ZXing
+  once turned a 13-digit EAN into a wrong 8-digit one that still passed the check digit.
+  A hit beeps (tapping the scan button unlocks the sound; the phone's silent switch still
+  applies), vibrates where the browser can (Android; on iPhone the page clicks a hidden
+  `<input type=checkbox switch>`, whose haptic only some iOS versions allow), and shows
+  "✓ Beolvasva: <code>" at the bottom of the screen. A "Vaku" (torch) button appears when
+  the camera reports a torch, or, if it does not say, when the browser supports the torch
+  constraint. The camera stops on a hit, when the page is hidden, and after a run of decode
+  errors, with a message instead of spinning silently. A typed barcode works without a
+  camera.
 - *Lookup.* Open Food Facts, which is user-contributed: every number is parsed
   defensively and every string is escaped on render. A missing nutriment is "—", never
   0, and a day total that includes one is shown as "legalább X" (at least X). Unknown
   barcodes and network failures fall back to a manual-entry form.
 - *Shopping mode (Bevásárlás).* The camera stays on; every agreed read adds one pack to
-  the pantry, with a running list that has −1 / +1 per code. A code that stays in view is
+  the pantry, beeps and flashes the camera frame (an unknown product gives a second, lower
+  beep), with a running list that has −1 / +1 per code. A code that stays in view is
   not counted again until it has been out of view for 1.5 s. An unknown code does not stop
   scanning: it gets a `pending` placeholder product and shows up under "Rendezendő" (to
   sort out), where "Kitöltöm" retries Open Food Facts or opens the manual form.
@@ -358,6 +373,11 @@ Honest list. These are known and deliberate, not oversights waiting to be discov
   impossible, so when a scanned code is not found the page shows it and asks you to
   compare it with the digits under the barcode. The rule itself is checked only in a
   fake DOM so far.
+- **The faster, any-angle scanner (2026-12-15) has not run on a real iPhone yet.** It is
+  checked in a fake DOM, and its decoding was measured in a desktop browser with the real
+  library against drawn, perfectly sharp EAN-13 images: every tested angle read within
+  four frames. Real camera speed, the torch and the iPhone haptic are unmeasured; the
+  last two depend on the iOS version.
 - **Unsaved pantry steps live only in the open page.** Closing it loses them.
 - **The to-do card is read-only and does not detect duplicates.** A to-do kept in both the
   task manager and the calendar feed's task lists shows twice; matching by title would be
