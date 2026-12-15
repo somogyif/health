@@ -3668,6 +3668,44 @@ check('kamra-link (index) 375 px: a fejléc törhet (.topnav és .nav-right flex
   must(/flex-wrap:wrap/.test(rule('.topnav')) && /flex-wrap:wrap/.test(rule('.nav-right')), `.topnav{${rule('.topnav')}} .nav-right{${rule('.nav-right')}}`);
 });
 
+// ── nyilvános fájlok: személyes utalás nélkül ──────────────────────────────────────
+// A GitHub Pages a repó minden fájlját kiszolgálja, ezért egyikben sem lehet személyes utalás.
+// A tiltott szavak csak lenyomatként állnak itt (a kisbetűs, ékezet nélküli szó SHA-256-jának
+// első 16 hexája), hogy maga az őr ne tegye őket újra közzé. Hibánál fájlt és sort mond, szót soha.
+// Megtörtént: a Workout quality lábjegyzete 2026-12-15-ig személyes utalást tartalmazott.
+const lenyomat = w => require('node:crypto').createHash('sha256').update(w).digest('hex').slice(0, 16);
+const szavai = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/\p{L}+/gu) || [];
+const SZEMELYES_TILTOTT = new Set(['a55f0487a136e099', '4007848811fc5701', '957e4356f0fc7af5',
+  '3eec2000ca29a159', '36bdf89cde8852ca', 'b5c5fa3f74b47bb7']);
+const NEM_SZOVEG = /\.(png|jpe?g|gif|webp|ico|woff2?|ttf|otf|pdf|zip)$/i;
+const repoFajljai = (dir = ROOT, out = []) => {
+  for (const e of fs.readdirSync(dir, {withFileTypes: true})) {
+    if (e.name === '.git' || e.name === 'node_modules') continue;
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) repoFajljai(p, out);
+    else if (!NEM_SZOVEG.test(e.name)) out.push(p);
+  }
+  return out;
+};
+const tiltottSorok = (szoveg, tiltott) =>
+  szoveg.split('\n').flatMap((sor, i) => (szavai(sor).some(w => tiltott.has(lenyomat(w))) ? [i + 1] : []));
+
+check('nyilvános fájlok: egyikben sincs tiltott személyes szó (lenyomat-lista; a hiba fájlt és sort mond, szót nem)', () => {
+  // önpróba: egy kitalált szót nagybetűvel és ékezettel írva is elkap, a jó sorszámmal
+  const proba = tiltottSorok('első sor\nitt egy PRÓBASZÓ áll', new Set([lenyomat('probaszo')]));
+  must(proba.join() === '2', `az önpróba nem a 2. sort adta: [${proba}]`);
+  const fajlok = repoFajljai();
+  let szoDb = 0;
+  const hol = [];
+  for (const f of fajlok) {
+    const szoveg = fs.readFileSync(f, 'utf8');
+    szoDb += szavai(szoveg).length;
+    for (const n of tiltottSorok(szoveg, SZEMELYES_TILTOTT)) hol.push(`${path.relative(ROOT, f)}:${n}`);
+  }
+  must(fajlok.length >= 20 && szoDb >= 60000, `túl kevés fájlt vagy szót olvasott, ez nem bizonyít: ${fajlok.length} fájl, ${szoDb} szó`);
+  must(!hol.length, `tiltott személyes szó: ${hol.join(', ')}`);
+});
+
 // ── futtatás ────────────────────────────────────────────────────────────────────
 module.exports = {page, settle, demo, json};   // egyedi próbákhoz: require('./page_checks')
 if (require.main === module) (async () => {
