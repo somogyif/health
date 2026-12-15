@@ -296,6 +296,19 @@ sample data and never writes.
   defensively and every string is escaped on render. A missing nutriment is "—", never
   0, and a day total that includes one is shown as "legalább X" (at least X). Unknown
   barcodes and network failures fall back to a manual-entry form.
+- *Estimated macros.* A product entered by hand with only a name (all four nutrition
+  fields empty) gets per-100 g values from a built-in table of 54 basic foods (fresh
+  vegetables and fruit, eggs, vinegar, rice, pasta, oats) when the name matches exactly one
+  row: whole words in Danish, English, German or Hungarian, with or without accents. The
+  values come from USDA FoodData Central (SR Legacy; each row keeps its fdcId). Carbohydrate
+  is "by difference" minus fibre, as on an EU label. Leek is the exception: USDA counts its
+  fructans as carbohydrate, so there it is the sugars, with energy from the EU factors. A
+  word that points to a processed or mixed food (dried, juice, sauce, soup, "med" …), or a
+  name that matches two rows, gives no estimate. Any filled field counts as the label, and
+  then there is no estimate. An estimate is always marked: the product carries
+  `estimate: "table"` (or `"claude"` when the phone Claude estimated it through the
+  connector, on request). The card shows "≈ becsült" and "≈" on each value, food logged
+  from it carries the mark too, and a day total that includes it says it is approximate.
 - *Shopping mode (Bevásárlás).* The camera stays on; every agreed read adds one pack to
   the pantry, beeps and flashes the camera frame (an unknown product gives a second, lower
   beep), with a running list that has −1 / +1 per code. A code that stays in view is
