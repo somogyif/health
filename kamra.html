@@ -136,6 +136,14 @@ input,select{font-family:var(--m);font-size:16px;min-width:0;width:100%;min-heig
 .qty{font-family:var(--m);font-size:12px;color:var(--text2)}
 .soon-bad{color:var(--red)}
 .soon-warn{color:var(--amber)}
+/* Visszajelzés a képernyő alján (Feri, 2026-12-15): a #msg a lap tetején áll, telefonon a gombnál
+   nem látszik. A toast a szerver válaszát mutatja, és nem fogja meg az érintést. */
+.toast{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;z-index:20;
+       padding:.75rem 1rem;border-radius:12px;border-left:5px solid var(--text3);background:var(--text);color:var(--bg);
+       font-size:14px;font-weight:500;line-height:1.35;box-shadow:0 6px 24px rgba(0,0,0,.35);pointer-events:none}
+.toast.ok{border-left-color:var(--teal)}
+.toast.bad{border-left-color:var(--red)}
+.toast.wait{border-left-color:var(--amber)}
 </style>
 </head>
 <body>
@@ -291,6 +299,7 @@ input,select{font-family:var(--m);font-size:16px;min-width:0;width:100%;min-heig
   </section>
 </div>
 
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <script src="pairing.js"></script>
 <script>
 'use strict';
@@ -338,9 +347,10 @@ const WD_HU = {mon: 'hétfő', tue: 'kedd', wed: 'szerda', thu: 'csütörtök', 
 const TKEYS = ['kcal', 'protein_g', 'carbs_g', 'fat_g'];
 // Időzítések (ms): +/− összevonás, a keresés lusta mentése, két írás közti szünet, 429 utáni várakozás.
 // retryMax: a szerver Retry-After-jának plafonja; margin: ráhagyás a Retry-After-re.
-const T = {debounce: 1000, lazy: 4000, gap: 2100, retry: 2500, retryMax: 10000, margin: 300, again: 1500};
+const T = {debounce: 1000, lazy: 4000, gap: 2100, retry: 2500, retryMax: 10000, margin: 300, again: 1500, toastOk: 3500, toastBad: 9000};
 // again: bevásárlás módban ugyanazt a kódot csak ennyi ms szünet után számoljuk újra (a kézben
 // tartott dobozt a kamera folyamatosan olvassa — azt nem számoljuk többször).
+// toastOk / toastBad: ennyi ideig látszik a képernyő alján a sikeres / a sikertelen mentés jelzése.
 const SOON = 3;                            // ennyi napon belül lejáró tétel kerül a „Hamarosan lejár”-ba
 const PENDING_NAME = 'Ismeretlen termék';  // a szkennelt, még kitöltetlen (Rendezendő) termék neve
 
@@ -531,6 +541,37 @@ const product = code => (S.doc && own(S.doc.products, code) && isObj(S.doc.produ
 
 function say(text) { const el = $('msg'); el.textContent = text || ''; el.hidden = !text; }
 const nope = text => { say(text); return Promise.resolve(false); };
+// ── visszajelzés a képernyő alján (toast) ──────────────────────────────────────
+// A #msg a lap tetején áll: telefonon, legörgetve, a gombnál nem látszik (Feri, 2026-12-15:
+// „rányomok, de nem tudom, bekerült-e”). Minden lépés után a toast a SZERVER válaszát mutatja:
+// „… — mentés…”, majd „✓ … — mentve” vagy „✗ … — NINCS mentve”. Csak textContent: a név külső szöveg.
+const TOAST = {timer: null};
+function toast(text, tone, ms) {
+  const el = $('toast');
+  clearTimeout(TOAST.timer); TOAST.timer = null;
+  el.textContent = text; el.className = 'toast ' + tone; el.hidden = false;
+  if (ms > 0) TOAST.timer = setTimeout(() => { el.hidden = true; TOAST.timer = null; }, ms);
+}
+// done: a lépés mentésének ígérete (a change()-ből); null a demóban, ahol semmi nem mentődik.
+// label: szöveg, vagy függvény, ha a lépés maga dönti el a szöveget (a change() már lefuttatta).
+function feedback(label, done) {
+  const l = typeof label === 'function' ? label() : label;
+  const what = l ? String(l).slice(0, 240) : '';
+  if (!done) { toast('✓ ' + (what || 'Kész') + ' (demó — nem mentődik)', 'ok', T.toastOk); return; }
+  toast(what ? what + ' — mentés…' : 'Mentés…', 'wait', 0);
+  done.then(ok => (ok ? toast(what ? '✓ ' + what + ' — mentve' : '✓ Mentve', 'ok', T.toastOk)
+                      : toast('✗ ' + (what ? what + ' — ' : '') + 'NINCS mentve. A részletek a lap tetején.', 'bad', T.toastBad)));
+}
+const szam = v => String(r1(v)).replace('.', ',');
+const mennyi = (qty, unit) => szam(qty) + (unit === 'g' ? ' g' : ' csomag');
+// Ami egy gombra a lap MÁSIK részén nyílik meg (a Dátumok… űrlapja fent, a lista Megettem…-jére a
+// kártya fent), azt a képernyőre görgetjük — telefonon különben úgy tűnik, „nem történik semmi”.
+function reveal(el) {
+  try {
+    const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({behavior: calm ? 'auto' : 'smooth', block: 'nearest'});
+  } catch (e) {}
+}
 function status() {
   const t = S.mode === 'demo' ? 'Demó — mintaadat. Kipróbálhatsz mindent, de semmi nem mentődik.'
     : S.mode === 'unpaired' ? 'Ez a böngésző nincs párosítva az adat-végponttal. Nyisd meg a párosító linkedet a főoldalon (…/health/#api=…&key=…), vagy nézd meg a demót: kamra.html?demo=1'
@@ -752,7 +793,7 @@ async function put(doc) {
 // Egy lépés: az action egy dokumentum-másolatot módosít (false = nincs mit tenni). A lépés
 // azonnal látszik; a mentés a sorban megy. kind: 'now' | 'tap' (összevonva) | 'lazy'.
 // Vissza: {ok: alkalmazva-e, done: Promise<mentve-e>}.
-function change(action, kind) {
+function change(action, kind, label) {
   const no = {ok: false, done: Promise.resolve(false)};
   if (S.mode !== 'demo' && !canWrite()) {
     say(S.mode === 'live' ? 'Csak olvasható: nincs írókulcs ebben a böngészőben (kamra.html#nkey=…).'
@@ -762,11 +803,12 @@ function change(action, kind) {
   const next = clone(S.doc);
   if (action(next) === false) return no;
   S.doc = next;
-  if (S.mode === 'demo') { draw(); return {ok: true, done: Promise.resolve(true)}; }   // a demó helyben él, hálózat nélkül
+  if (S.mode === 'demo') { draw(); feedback(label, null); return {ok: true, done: Promise.resolve(true)}; }   // a demó helyben él, hálózat nélkül
   const item = {action, lazy: kind === 'lazy'};
   item.done = new Promise(r => { item.resolve = r; });
   Q.pending.push(item);
   draw();
+  if (kind !== 'lazy') feedback(label, item.done);      // a lusta termék-gyorsítótár nem a felhasználó lépése
   if (kind === 'lazy') { if (!Q.timer && !Q.running) Q.timer = setTimeout(kick, T.lazy); }
   else if (kind === 'tap') { clearTimeout(Q.timer); Q.timer = setTimeout(kick, T.debounce); }
   else kick();
@@ -796,7 +838,7 @@ function saved(batch, body) {
   S.base = body;
   Q.pending = Q.pending.filter(it => !batch.includes(it));
   for (const it of batch) it.resolve(true);
-  if (Q.unsaved) say('Mentve.');
+  if (Q.unsaved) { say('Mentve.'); toast('✓ Mentve — minden lépés a szerveren', 'ok', T.toastOk); }
   Q.unsaved = false;
 }
 function keepUnsaved(batch, msg) {
@@ -873,6 +915,7 @@ function showCard(code, pantryId) {
   S.card = {code: code == null ? null : code, pantryId: pantryId || null};
   $('manualForm').hidden = true;
   draw();
+  reveal($('productCard'));
 }
 function openManual(code, note) {
   S.card = null;
@@ -881,6 +924,7 @@ function openManual(code, note) {
   $('manualNote').textContent = note || 'Add meg, amit a csomagoláson látsz.';
   $('manualForm').hidden = false;
   draw();
+  reveal($('manualForm'));
 }
 // A terméket a dokumentum products térképébe tesszük (gyorsítótár: legközelebb hálózat nélkül jön).
 const keep = (code, p) => doc => { if (own(doc.products, code)) return false; doc.products[code] = clone(p); };
@@ -921,7 +965,7 @@ async function lookup(raw, scanned) {
   S.found[code] = p;
   // Lusta mentés: a puszta keresés nem ér külön írást (napi keret) — a következő lépéssel megy.
   // A Rendezendő termék kitöltése viszont valódi lépés: azonnal megy.
-  if (canEdit()) { if (known) change(adopt(code, p)); else change(keep(code, p), 'lazy'); }
+  if (canEdit()) { if (known) change(adopt(code, p), undefined, 'Termék kitöltve: ' + String(p.name || '').slice(0, 200)); else change(keep(code, p), 'lazy'); }
   showCard(code);
 }
 function saveManual() {
@@ -945,7 +989,7 @@ function saveManual() {
     const was = own(doc.products, code) && isPend(doc.products[code]);
     doc.products[code] = clone(p);
     if (was) for (const it of doc.pantry) if (isObj(it) && it.code === code && it.name === PENDING_NAME) it.name = name;
-  });
+  }, undefined, 'Termék felvéve: ' + name);
   if (c.ok) { say('Felvéve: ' + name); showCard(code); }
   return c.done;
 }
@@ -959,6 +1003,10 @@ function pantryPut(code, p, unit, qty, kind) {
   const old = S.doc.pantry.find(x => isObj(x) && x.code === code && x.unit === unit && typeof x.id === 'string' && fin(x.qty) != null
                                      && !own(x, 'opened') && !own(x, 'expires'));
   const target = old ? Math.min(MAXN, r2(old.qty + qty)) : qty;
+  // A visszajelzéshez: ebből a termékből (ugyanabban az egységben) összesen ennyi lesz a kamrában —
+  // a dátumos vagy felbontott csomag külön tétel, de a felhasználó az egészet számolja.
+  const total = r2(S.doc.pantry.filter(x => isObj(x) && x.code === code && x.unit === unit && fin(x.qty) != null)
+                                .reduce((a, x) => a + x.qty, 0) - (old ? old.qty : 0) + target);
   const c = change(doc => {
     // Újra-alkalmazáskor: ha a mi új tételünk már ott van, az írásunk célba ért, csak a válasz veszett el.
     if (doc.pantry.some(x => isObj(x) && x.id === id)) return false;
@@ -968,7 +1016,7 @@ function pantryPut(code, p, unit, qty, kind) {
     if (i >= 0) { if (doc.pantry[i].qty !== target) { doc.pantry[i].qty = target; any = true; } }
     else { doc.pantry.push({id, code, name, qty: target, unit, added}); any = true; }
     if (!any) return false;
-  }, kind);
+  }, kind, 'Kamrába: ' + name + ' (összesen ' + mennyi(total, unit) + ')');
   return Object.assign(c, {id: old ? old.id : id, name});
 }
 function addPantry(code, unit, qty) {
@@ -993,10 +1041,12 @@ function pantryStep(id, dir) {
     if (target <= 0) { doc.pantry.splice(i, 1); return; }
     if (doc.pantry[i].qty === target) return false;
     doc.pantry[i].qty = target;
-  }, 'tap').done;
+  }, 'tap', String(cur.name || '—').slice(0, 200) + (target <= 0 ? ': kivéve' : ': most ' + mennyi(target, cur.unit))).done;
 }
 function pantryRemove(id) {
-  return change(doc => { const i = pantryAt(doc, id); if (i < 0) return false; doc.pantry.splice(i, 1); }).done;
+  const cur = S.doc ? S.doc.pantry[pantryAt(S.doc, id)] : null;
+  return change(doc => { const i = pantryAt(doc, id); if (i < 0) return false; doc.pantry.splice(i, 1); },
+                undefined, 'Eltávolítva: ' + String((cur && cur.name) || '—').slice(0, 200)).done;
 }
 // Felbontottam: több csomagból EGYET bont le (külön, felbontott tétel — a többi bontatlan marad, a
 // saját lejáratával), egyetlen csomagot vagy grammos tételt helyben jelöl. Az új tétel azonosítója
@@ -1018,7 +1068,7 @@ function openPack(id) {
       it.qty = r2(it.qty - 1);
       doc.pantry.splice(i + 1, 0, o);
     } else { if (own(it, 'opened')) return false; it.opened = day; }
-  });
+  }, undefined, 'Felbontva: ' + String(cur.name || '').slice(0, 200));
   if (c.ok) say('Felbontva: ' + String(cur.name || '').slice(0, 200));
   return c.done;
 }
@@ -1037,6 +1087,7 @@ function openItem(id) {
   $('iGuide').textContent = g ? `Általános, óvatos irányelv (${g.hu}): felbontás után kb. ${g.days} nap, hűtőben. Ha a csomagon más áll, írd be fent — az számít.`
     : 'Ehhez a termékhez nincs általános irányelv. Ha a csomagon áll, hány napig jó felbontás után, írd be fent.';
   $('itemForm').hidden = false;
+  reveal($('itemForm'));
 }
 function saveItem() {
   const id = ITEM.id, it = S.doc && id ? S.doc.pantry[pantryAt(S.doc, id)] : null;
@@ -1062,7 +1113,7 @@ function saveItem() {
     put(doc.pantry[i], 'opened', opn || null);
     if (code && own(doc.products, code) && isObj(doc.products[code])) put(doc.products[code], 'open_days', days);
     if (!any) return false;
-  });
+  }, undefined, 'Dátumok: ' + String(it.name || '—').slice(0, 200));
   $('itemForm').hidden = true;
   say(c.ok ? 'Mentve: ' + String(it.name || '').slice(0, 200) : 'Nem változott semmi.');
   return c.done;
@@ -1099,7 +1150,7 @@ function eat(o) {
         if (q <= 0) doc.pantry.splice(i, 1); else it.qty = q;
       } else unknownPack = true;
     }
-  });
+  }, undefined, () => 'Naplózva: ' + name + ', ' + szam(grams) + ' g' + (unknownPack ? ' (a kamrában nem csökkent: ismeretlen a csomag tömege)' : ''));
   if (c.ok) say('Naplózva: ' + name + (unknownPack ? ' — a csomag tömege ismeretlen, ezért a kamra mennyisége nem változott; állítsd kézzel.' : ''));
   return c.done;
 }
@@ -1110,7 +1161,7 @@ function logDelete(id) {
     if (i < 0) return false;
     l.splice(i, 1);
     if (!l.length) delete doc.log[day];
-  }).done;
+  }, undefined, 'Törölve a mai naplóból').done;
 }
 // A mai nap típusa (kézi felülírás); 'auto' = a felülírás törlése, vissza a heti rendhez.
 function setDay(type) {
@@ -1120,7 +1171,7 @@ function setDay(type) {
     if (type === 'auto') { if (!own(doc.days, day)) return false; delete doc.days[day]; return; }
     if (doc.days[day] === type) return false;
     doc.days[day] = type;
-  }).done;
+  }, undefined, type === 'auto' ? 'Naptípus: vissza a heti rendhez' : 'Naptípus: ' + TYPE_HU[type]).done;
 }
 // Fenntartó hét: a mostani hét mind a 7 napja (hétfő–vasárnap), EGY írással.
 function maintenanceWeek() {
@@ -1129,7 +1180,7 @@ function maintenanceWeek() {
     let any = false;
     for (const day of week) if (doc.days[day] !== 'maintenance') { doc.days[day] = 'maintenance'; any = true; }
     if (!any) return false;
-  });
+  }, undefined, 'Egész hét fenntartó');
   if (c.ok) say('A hét (' + week[0] + ' – ' + week[6] + ') fenntartó hétre állítva.');
   return c.done;
 }
@@ -1157,7 +1208,7 @@ function saveTargets() {
     schedule[d] = v;
   }
   const targets = {sets, schedule, updated: today()};
-  const c = change(doc => { doc.targets = clone(targets); });
+  const c = change(doc => { doc.targets = clone(targets); }, undefined, 'Célok');
   if (c.ok) { $('targetsForm').hidden = true; say('A célok felvéve.'); }
   return c.done;
 }
