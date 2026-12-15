@@ -306,7 +306,11 @@ sample data and never writes.
   retries once. If a write still fails, the step stays on the page marked "nincs mentve" with a
   manual retry button — nothing is retried in a loop and nothing is overwritten
   silently. Rapid +/− taps are batched into one write. If the document could not be
-  loaded, the page writes nothing.
+  loaded, the page writes nothing. Each step reports in a bar at the bottom of the
+  screen: "… — mentés…" (saving), then "✓ … — mentve" only after the server has
+  confirmed the write, or "✗ … NINCS mentve", which stays until the retry or the next
+  step. A form that opens elsewhere on the page (dates, manual entry, the product card)
+  is scrolled into view.
 - *Checked against the real Worker.* `tests/page_checks.js` loads the Worker's own source
   (it lives in the sync repo; `HEALTH_WORKER_JS=…/worker.js` points at it) and sends every
   document a full page session would write through its `fetch()`, with an in-memory KV
