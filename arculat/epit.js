@@ -177,8 +177,8 @@ function tokensCss(d) {
  * Ugyanaz a szerkezet, mint a mostani lapokon: a sötét az alap (a :root blokk), a világosat
  * a @media (prefers-color-scheme: light) írja felül. A token-nevek a mostaniak (--teal = fő szín),
  * így a tests/page_checks.js palettatesztje változtatás nélkül méri; új kódban --accent is jó.
- * Bevezetés: az értékeket a három lap (index, kamra, brief) saját :root-jába kell átvinni,
- * a két theme-color metával együtt (világos: ${d.pal.vilagos.bg}, sötét: ${d.pal.sotet.bg}).
+ * A három lap (index, kamra, brief) :root-ja ezeket az értékeket hordozza, a két theme-color
+ * metával együtt (világos: ${d.pal.vilagos.bg}, sötét: ${d.pal.sotet.bg}); a tests/page_checks.js őrzi.
  * A .tema-sotet és .tema-vilagos osztály csak a minta-lap két egymás melletti témájához kell.
  * Mérés: node arculat/kontraszt.js · generálva: node arculat/epit.js
  */
@@ -490,7 +490,7 @@ ${SOROK.map(([tok, nev, mire]) => `<tr><th scope="row"><div style="font:600 14px
   const ikonSzabaly = doboz(`${h3('Ikonok')}${lista([
     '24-es rács, 1,75-ös vonal, kerek vég és sarok.',
     'Szín: a szöveg színe, kiemelésnél a fő szín (currentColor).',
-    'A pillér-címkék emojijai helyére kerülnek; a widgetben az SF Symbols megfelelője marad.',
+    'Az index pillér-címkéin és a brief csempéin ezek állnak az emojik helyén; a widgetben az SF Symbols megfelelője marad.',
     'Legkisebb méret 16 px; ami megnyomható, annak legalább 44 × 44 px a felülete.',
   ])}`);
   const feluletSzabaly = doboz(`${h3('Felület és forma')}${lista([
@@ -517,11 +517,11 @@ ${SOROK.map(([tok, nev, mire]) => `<tr><th scope="row"><div style="font:600 14px
 <table class="hc-tabla" style="width:100%;color:${SOTET};margin-top:14px"><thead><tr>${parFej('Így')}${parFej('Nem így')}</tr></thead><tbody>
 ${PAROK.map(([igy, nem]) => `<tr><th scope="row"><div style="font:15px/1.4 ${RENDSZER};color:${SOTET}">${igy}</div></th><td><div style="font:15px/1.4 ${RENDSZER};color:#b42318">${nem}</div></td></tr>`).join('')}
 </tbody></table>`);
-  const bevezetes = doboz(`${h3('Bevezetés lépésenként: mindegyik külön commit, teszttel')}${lista([
-    'A választott tokens.css értékei a három lap (index, kamra, brief) :root-jába, a két theme-color metával. Ezt a tests/page_checks.js palettatesztje méri.',
-    'Logó a fejlécbe, ikonok az emojik helyére.',
-    'App-ikon: PNG-k (180, 192, 512) a választott app-ikon.svg-ből, és a manifest színei.',
-    'Widget-színek a widget/egeszseg.js PALETTAK-jába.',
+  const bevezetes = doboz(`${h3('Hol él az arculat')}${lista([
+    'Színek: a három lap (index, kamra, brief) :root-ja és a két theme-color meta a tokens.css értékeit hordozza. A tests/page_checks.js őrzi.',
+    'Jel: az index fejlécében és a Kamra vissza-linkjében. Ikonok: az index pillér-címkéin és a brief csempéin.',
+    'App-ikon: a PNG-k (180, 192, 512) az app-ikon.svg-ből készültek; a favicon.svg a gyökérben van.',
+    'Widget: a widget/egeszseg.js háttérszínei a --nap-*-1 tokenek, színátmenet nélkül. A tests/widget_checks.js őrzi.',
   ])}`);
   const marad = doboz(`${h3('Ami nem változik')}${lista([
     'Az adatok privátok maradnak; a minták kitalált adatot mutatnak.',

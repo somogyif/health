@@ -57,11 +57,15 @@ A teljes lista az `arculat/index.html` használati útmutatójában van.
   „nincs adat”.
 - A faviconon (16 px) csak a pulzus és a pont van: az ív ott elmosódna.
 
-## Bevezetés
+## Hol él az arculat
 
-Lépésenként, mindegyik külön commit, teszttel:
-
-1. A `tokens.css` értékei a három lap `:root`-jába, a két `theme-color` metával.
-2. Logó a fejlécbe, ikonok a pillér-címkék emojijai helyére.
-3. App-ikon PNG-k (180, 192, 512) az `app-ikon.svg`-ből, és a manifest színei.
-4. Widget-színek a `widget/egeszseg.js` `PALETTAK`-jába.
+- Színek: a három lap (index, kamra, brief) `:root`-ja és a két `theme-color` meta a
+  `tokens.css` értékeit hordozza; az index grafikon-tartaléka (`DARK_COLS`) is. A
+  `tests/page_checks.js` őrzi.
+- Jel: az index fejlécében és a Kamra vissza-linkjében. Ikonok: az index pillér-címkéin és a
+  brief csempéin, az emojik helyén (a lapba ágyazott `<symbol>`-készlet). Őr: `page_checks`.
+- App-ikon: `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` az `app-ikon.svg`-ből; a
+  `favicon.svg` a gyökérben. Őr: `page_checks` (ép PNG, pontos méret, metaadat nélkül).
+- Widget: a `widget/egeszseg.js` háttérszínei a `--nap-*-1` tokenek, színátmenet nélkül. Őr:
+  `tests/widget_checks.js`. A telefonra nem megy ki magától: a Scriptable a szkript bemásolt
+  példányát futtatja.

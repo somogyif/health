@@ -3,8 +3,8 @@
  * Ugyanaz a szerkezet, mint a mostani lapokon: a sötét az alap (a :root blokk), a világosat
  * a @media (prefers-color-scheme: light) írja felül. A token-nevek a mostaniak (--teal = fő szín),
  * így a tests/page_checks.js palettatesztje változtatás nélkül méri; új kódban --accent is jó.
- * Bevezetés: az értékeket a három lap (index, kamra, brief) saját :root-jába kell átvinni,
- * a két theme-color metával együtt (világos: #f7f5f0, sötét: #0c0c0b).
+ * A három lap (index, kamra, brief) :root-ja ezeket az értékeket hordozza, a két theme-color
+ * metával együtt (világos: #f7f5f0, sötét: #0c0c0b); a tests/page_checks.js őrzi.
  * A .tema-sotet és .tema-vilagos osztály csak a minta-lap két egymás melletti témájához kell.
  * Mérés: node arculat/kontraszt.js · generálva: node arculat/epit.js
  */
