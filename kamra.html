@@ -438,6 +438,124 @@ function rid(prefix) {
   return prefix + s;
 }
 
+// Név → kisbetűs, ékezet nélküli szavak (az ø, æ, ß marad; az å → a). A becslő tábla egyezéséhez.
+const estNorm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const estWords = s => estNorm(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+// ── beépített tápérték-tábla: ≈ BECSLÉS címke nélküli alapélelmiszerre, 100 g-ra ─────
+// Feri kérése (2026-12-15): a csak névvel felvitt termékhez (pl. friss zöldség) mentéskor legyen
+// közelítő makró. Csak akkor lép be, ha a kézi űrlap MIND a négy tápérték-mezője üres; ha bármelyik
+// ki van töltve, az a címke, és becslés nincs. A becslés mindig JELÖLT: products[code].estimate =
+// 'table', a kártyán, a naplóban és a napi összegnél „≈ becsült”. NEM a csomag adata.
+// Forrás: USDA FoodData Central, SR Legacy (fdc = a sor azonosítója), az API válaszából gépi úton
+// (2026-12-15). Szénhidrát = „by difference” − rost (az EU-címke rost nélküli szénhidrátja); az
+// energia az USDA-é. Kivétel a póréhagyma: ott az USDA a fruktánt is szénhidrátnak veszi (61 kcal),
+// ezért a szénhidrát a cukortartalom, az energia EU-szorzókkal (4 / 4 / 9, rost 2). r: rost (g), csak
+// az ellenőrzéshez. v: [kcal, fehérje, szénhidrát, zsír].
+// k: kulcsszavak (dán, angol, német, magyar). Az egyezés szavas, nem szórészlet: a „løg” nem talál
+// bele a „hvidløg”-be (annak saját sora van), a márkanevekbe sem.
+const EST = [
+  {hu: 'póréhagyma, nyers', fdc: 169246, v: [28, 1.5, 3.9, 0.3], r: 1.8, k: ['porre', 'porrer', 'porren', 'porrerne', 'leek', 'leeks', 'lauch', 'porree', 'póréhagyma', 'póré', 'póré hagyma']},
+  {hu: 'vöröshagyma, nyers', fdc: 170000, v: [40, 1.1, 7.6, 0.1], r: 1.7, k: ['løg', 'rødløg', 'onion', 'onions', 'zwiebel', 'zwiebeln', 'hagyma', 'vöröshagyma', 'lilahagyma']},
+  {hu: 'újhagyma, nyers', fdc: 170005, v: [32, 1.8, 4.7, 0.2], r: 2.6, k: ['forårsløg', 'spring onion', 'spring onions', 'scallion', 'scallions', 'frühlingszwiebel', 'frühlingszwiebeln', 'lauchzwiebeln', 'újhagyma', 'zöldhagyma']},
+  {hu: 'fokhagyma, nyers', fdc: 169230, v: [149, 6.4, 31, 0.5], r: 2.1, k: ['hvidløg', 'garlic', 'knoblauch', 'fokhagyma']},
+  {hu: 'sárgarépa, nyers', fdc: 170393, v: [41, 0.9, 6.8, 0.2], r: 2.8, k: ['gulerod', 'gulerødder', 'gulerødderne', 'carrot', 'carrots', 'karotte', 'karotten', 'möhre', 'möhren', 'sárgarépa', 'murok']},
+  {hu: 'burgonya, nyers', fdc: 170026, v: [77, 2.1, 15.4, 0.1], r: 2.1, k: ['kartoffel', 'kartofler', 'kartoflerne', 'potato', 'potatoes', 'kartoffeln', 'bagekartofler', 'salatkartofler', 'babykartofler', 'burgonya', 'krumpli']},
+  {hu: 'édesburgonya, nyers', fdc: 168482, v: [86, 1.6, 17.1, 0.1], r: 3, k: ['søde kartofler', 'sød kartoffel', 'sødkartofler', 'batat', 'batater', 'sweet potato', 'sweet potatoes', 'süßkartoffel', 'süßkartoffeln', 'édesburgonya', 'batáta']},
+  {hu: 'paradicsom, nyers', fdc: 170457, v: [18, 0.9, 2.7, 0.2], r: 1.2, k: ['tomat', 'tomater', 'cherrytomater', 'cocktailtomater', 'snacktomater', 'tomato', 'tomatoes', 'tomate', 'tomaten', 'paradicsom', 'koktélparadicsom']},
+  {hu: 'uborka, nyers', fdc: 168409, v: [15, 0.7, 3.1, 0.1], r: 0.5, k: ['agurk', 'agurker', 'snackagurker', 'cucumber', 'cucumbers', 'gurke', 'gurken', 'salatgurke', 'uborka', 'kígyóuborka']},
+  {hu: 'kaliforniai paprika, nyers', fdc: 170108, v: [26, 1, 3.9, 0.3], r: 2.1, k: ['peberfrugt', 'peberfrugter', 'snackpeber', 'bell pepper', 'bell peppers', 'spitzpaprika', 'kaliforniai paprika']},
+  {hu: 'brokkoli, nyers', fdc: 170379, v: [34, 2.8, 4, 0.4], r: 2.6, k: ['broccoli', 'brokkoli']},
+  {hu: 'karfiol, nyers', fdc: 169986, v: [25, 1.9, 3, 0.3], r: 2, k: ['blomkål', 'cauliflower', 'blumenkohl', 'karfiol']},
+  {hu: 'spenót, nyers', fdc: 168462, v: [23, 2.9, 1.4, 0.4], r: 2.2, k: ['spinat', 'babyspinat', 'spinach', 'spenót', 'bébispenót']},
+  {hu: 'fejes káposzta, nyers', fdc: 169975, v: [25, 1.3, 3.3, 0.1], r: 2.5, k: ['hvidkål', 'spidskål', 'cabbage', 'weißkohl', 'spitzkohl', 'káposzta', 'fejeskáposzta']},
+  {hu: 'fodros kel, nyers', fdc: 168421, v: [35, 2.9, 0.3, 1.5], r: 4.1, k: ['grønkål', 'kale', 'grünkohl', 'fodroskel', 'fodros kel']},
+  {hu: 'cukkini, nyers', fdc: 169291, v: [17, 1.2, 2.1, 0.3], r: 1, k: ['squash', 'zucchini', 'courgette', 'courgetter', 'cukkini']},
+  {hu: 'csiperkegomba, nyers', fdc: 169251, v: [22, 3.1, 2.3, 0.3], r: 1, k: ['champignon', 'champignoner', 'champignons', 'svampe', 'mushroom', 'mushrooms', 'pilze', 'gomba', 'csiperke', 'csiperkegomba']},
+  {hu: 'jégsaláta, nyers', fdc: 169248, v: [14, 0.9, 1.8, 0.1], r: 1.2, k: ['icebergsalat', 'iceberg', 'iceberg salat', 'iceberg lettuce', 'lettuce', 'eisbergsalat', 'eisberg salat', 'jégsaláta', 'fejes saláta']},
+  {hu: 'római saláta, nyers', fdc: 169247, v: [17, 1.2, 1.2, 0.3], r: 2.1, k: ['hjertesalat', 'hjertesalater', 'romaine', 'romainesalat', 'romaine salat', 'romaine lettuce', 'römersalat', 'római saláta']},
+  {hu: 'rukkola, nyers', fdc: 169387, v: [25, 2.6, 2.1, 0.7], r: 1.6, k: ['rucola', 'ruccola', 'arugula', 'rocket', 'rauke', 'rukkola']},
+  {hu: 'avokádó, nyers', fdc: 171705, v: [160, 2, 1.8, 14.7], r: 6.7, k: ['avocado', 'avocadoer', 'avocados', 'avokado', 'avokádó']},
+  {hu: 'cékla, nyers', fdc: 169145, v: [43, 1.6, 6.8, 0.2], r: 2.8, k: ['rødbede', 'rødbeder', 'beetroot', 'beetroots', 'rote bete', 'rote beete', 'cékla']},
+  {hu: 'zöldborsó', fdc: 170419, v: [81, 5.4, 8.7, 0.4], r: 5.7, k: ['haveærter', 'grønne ærter', 'frosne ærter', 'green peas', 'garden peas', 'grüne erbsen', 'zöldborsó']},
+  {hu: 'padlizsán, nyers', fdc: 169228, v: [25, 1, 2.9, 0.2], r: 3, k: ['aubergine', 'auberginer', 'auberginen', 'eggplant', 'padlizsán']},
+  {hu: 'szárzeller, nyers', fdc: 169988, v: [14, 0.7, 1.4, 0.2], r: 1.6, k: ['bladselleri', 'celery', 'staudensellerie', 'szárzeller']},
+  {hu: 'sütőtök (butternut), nyers', fdc: 169295, v: [45, 1, 9.7, 0.1], r: 2, k: ['butternut', 'butternut squash', 'butternutsquash']},
+  {hu: 'kelbimbó, nyers', fdc: 170383, v: [43, 3.4, 5.2, 0.3], r: 3.8, k: ['rosenkål', 'brussels sprouts', 'rosenkohl', 'kelbimbó']},
+  {hu: 'zöldbab, nyers', fdc: 169961, v: [31, 1.8, 4.3, 0.2], r: 2.7, k: ['grønne bønner', 'haricots verts', 'green beans', 'grüne bohnen', 'brechbohnen', 'zöldbab']},
+  {hu: 'alma', fdc: 171688, v: [52, 0.3, 11.4, 0.2], r: 2.4, k: ['æble', 'æbler', 'apple', 'apples', 'apfel', 'äpfel', 'alma']},
+  {hu: 'banán', fdc: 173944, v: [89, 1.1, 20.2, 0.3], r: 2.6, k: ['banan', 'bananer', 'banana', 'bananas', 'banane', 'bananen', 'banán']},
+  {hu: 'narancs', fdc: 169097, v: [47, 0.9, 9.4, 0.1], r: 2.4, k: ['appelsin', 'appelsiner', 'orange', 'oranges', 'orangen', 'narancs']},
+  {hu: 'mandarin, klementin', fdc: 168195, v: [47, 0.9, 10.3, 0.2], r: 1.7, k: ['clementin', 'clementiner', 'klementin', 'klementiner', 'mandarin', 'mandariner', 'clementine', 'clementines', 'mandarine', 'mandarinen', 'tangerine', 'tangerines', 'satsuma']},
+  {hu: 'körte', fdc: 169118, v: [57, 0.4, 12.1, 0.1], r: 3.1, k: ['pære', 'pærer', 'pear', 'pears', 'birne', 'birnen', 'körte']},
+  {hu: 'szőlő', fdc: 174683, v: [69, 0.7, 17.2, 0.2], r: 0.9, k: ['vindruer', 'druer', 'grapes', 'weintrauben', 'trauben', 'szőlő']},
+  {hu: 'kivi', fdc: 168153, v: [61, 1.1, 11.7, 0.5], r: 3, k: ['kiwi', 'kiwier', 'kiwis', 'kivi']},
+  {hu: 'eper', fdc: 167762, v: [32, 0.7, 5.7, 0.3], r: 2, k: ['jordbær', 'strawberry', 'strawberries', 'erdbeere', 'erdbeeren', 'eper']},
+  {hu: 'kék áfonya', fdc: 171711, v: [57, 0.7, 12.1, 0.3], r: 2.4, k: ['blåbær', 'blueberry', 'blueberries', 'heidelbeeren', 'blaubeeren', 'áfonya']},
+  {hu: 'málna', fdc: 167755, v: [52, 1.2, 5.4, 0.7], r: 6.5, k: ['hindbær', 'raspberry', 'raspberries', 'himbeeren', 'málna']},
+  {hu: 'sárgadinnye', fdc: 169092, v: [34, 0.8, 7.3, 0.2], r: 0.9, k: ['melon', 'meloner', 'honningmelon', 'galiamelon', 'cantaloupe', 'honeydew', 'melone', 'sárgadinnye']},
+  {hu: 'görögdinnye', fdc: 167765, v: [30, 0.6, 7.2, 0.2], r: 0.4, k: ['vandmelon', 'watermelon', 'wassermelone', 'görögdinnye']},
+  {hu: 'mangó', fdc: 169910, v: [60, 0.8, 13.4, 0.4], r: 1.6, k: ['mango', 'mangoer', 'mangos', 'mangó']},
+  {hu: 'ananász', fdc: 169124, v: [50, 0.5, 11.7, 0.1], r: 1.4, k: ['ananas', 'pineapple', 'ananász']},
+  {hu: 'szilva', fdc: 169949, v: [46, 0.7, 10, 0.3], r: 1.4, k: ['blomme', 'blommer', 'plum', 'plums', 'pflaume', 'pflaumen', 'szilva']},
+  {hu: 'őszibarack', fdc: 169928, v: [39, 0.9, 8, 0.3], r: 1.5, k: ['fersken', 'ferskner', 'peach', 'peaches', 'pfirsich', 'pfirsiche', 'őszibarack']},
+  {hu: 'nektarin', fdc: 169914, v: [44, 1.1, 8.9, 0.3], r: 1.7, k: ['nektarin', 'nektariner', 'nectarine', 'nectarines', 'nektarine', 'nektarinen']},
+  {hu: 'cseresznye', fdc: 171719, v: [63, 1.1, 13.9, 0.2], r: 2.1, k: ['kirsebær', 'cherries', 'kirschen', 'cseresznye']},
+  {hu: 'tojás', fdc: 171287, v: [143, 12.6, 0.7, 9.5], r: 0, k: ['æg', 'frilandsæg', 'skrabeæg', 'buræg', 'egg', 'eggs', 'ei', 'eier', 'tojás']},
+  {hu: 'ecet', fdc: 173469, v: [21, 0, 0.9, 0], r: 0, k: ['eddike', 'æbleeddike', 'æblecidereddike', 'hvidvinseddike', 'rødvinseddike', 'vineddike', 'vinegar', 'essig', 'apfelessig', 'weinessig', 'ecet', 'almaecet', 'borecet', 'æble eddike', 'æble cider eddike', 'cider eddike', 'apple vinegar', 'cider vinegar', 'apple cider vinegar', 'white vinegar', 'alma ecet']},
+  {hu: 'zabpehely', fdc: 173904, v: [379, 13.2, 57.6, 6.5], r: 10.1, k: ['havregryn', 'oats', 'haferflocken', 'zabpehely']},
+  {hu: 'fehér rizs, száraz', fdc: 168877, v: [365, 7.1, 78.7, 0.7], r: 1.3, k: ['ris', 'basmatiris', 'jasminris', 'rice', 'reis', 'basmatireis', 'rizs']},
+  {hu: 'barna rizs, száraz', fdc: 169703, v: [367, 7.5, 72.6, 3.2], r: 3.6, k: ['brune ris', 'naturris', 'fuldkornsris', 'brown rice', 'naturreis', 'vollkornreis', 'barna rizs']},
+  {hu: 'száraz tészta', fdc: 169736, v: [371, 13, 71.5, 1.5], r: 3.2, k: ['pasta', 'spaghetti', 'spagetti', 'penne', 'fusilli', 'farfalle', 'tagliatelle', 'rigatoni', 'makaroni', 'macaroni', 'nudeln']},
+  {hu: 'friss tészta', fdc: 169727, v: [288, 11.3, 54.7, 2.3], r: 0, k: ['frisk pasta', 'fresh pasta', 'frische pasta', 'pasta fresca', 'friss tészta']},
+  {hu: 'teljes kiőrlésű tészta, száraz', fdc: 169738, v: [352, 13.9, 64.2, 2.9], r: 9.2, k: ['fuldkornspasta', 'fuldkorns pasta', 'whole wheat pasta', 'wholewheat pasta', 'wholegrain pasta', 'vollkornpasta', 'vollkornnudeln', 'teljes kiőrlésű tészta']},
+];
+// Feldolgozásra vagy összetett ételre utaló szó: ha a névben van (és nem egy talált kulcs része),
+// nincs becslés — a nyers alapanyag értéke félrevezetne (aszalt, lé, szósz, lekvár, chips, leves…).
+const EST_BLOCK = new Set(['tørret', 'tørrede', 'soltørret', 'soltørrede', 'dried', 'sundried', 'getrocknet', 'getrocknete', 'aszalt', 'szárított',
+  'juice', 'saft', 'nektar', 'smoothie', 'drik', 'drink', 'drinks', 'shot', 'lassi', 'mælk', 'milk', 'milch', 'szörp', 'cider',
+  'sauce', 'sovs', 'dressing', 'ketchup', 'pesto', 'salsa', 'chutney', 'dip', 'mayo', 'mayonnaise', 'soße', 'sosse', 'szósz', 'mártás',
+  'marmelade', 'syltetøj', 'konfiture', 'jam', 'jelly', 'gelé', 'lekvár', 'dzsem', 'kompot', 'kompott', 'compote', 'mos', 'mus', 'puré', 'purée', 'passata', 'koncentrat', 'paste',
+  'syltet', 'syltede', 'pickled', 'pickles', 'eingelegt', 'eingelegte', 'savanyú', 'savanyított', 'marineret', 'marinerede', 'marinated', 'lage', 'sirup', 'syrup', 'dåse', 'canned', 'konserv', 'konzerv',
+  'chips', 'crisps', 'kiks', 'cracker', 'crackers', 'pommes', 'frites', 'fries', 'rösti',
+  'pulver', 'powder', 'por', 'mel', 'flour', 'mehl', 'liszt',
+  'suppe', 'soup', 'suppen', 'leves', 'krémleves', 'bouillon', 'buljon', 'fond',
+  'kage', 'kager', 'cake', 'cakes', 'kuchen', 'sütemény', 'torta', 'tærte', 'pie', 'muffin', 'muffins', 'cookie', 'cookies', 'slik', 'candy',
+  'chokolade', 'chocolate', 'schokolade', 'csokoládé', 'csoki', 'is', 'eis', 'ice', 'fagylalt', 'jégkrém', 'dessert', 'pudding', 'budding', 'grød', 'porridge', 'overnight',
+  'müsli', 'muesli', 'granola', 'bar', 'bars', 'barer', 'crumble', 'protein',
+  'stegt', 'stegte', 'friteret', 'fried', 'gebraten', 'sült', 'rántott', 'paneret', 'panert', 'breaded', 'grillet', 'grillede', 'grilled', 'gegrillt', 'grillezett',
+  'røget', 'smoked', 'geräuchert', 'füstölt', 'bagt', 'bagte', 'baked', 'ristet', 'ristede', 'roasted', 'geröstet', 'pirított', 'kandiseret', 'candied', 'glaseret', 'glazed',
+  'mix', 'mixed', 'blanding', 'mischung', 'keverék', 'ret', 'retter', 'færdigret', 'måltid', 'meal', 'salat', 'salater', 'salad', 'salate', 'saláta', 'wok', 'pizza',
+  'lasagne', 'tortellini', 'tortelloni', 'ravioli', 'gnocchi', 'fyldt', 'fyldte', 'filled', 'gefüllt', 'gefüllte', 'töltött', 'burger', 'sandwich', 'wrap', 'quiche',
+  'balsamico', 'balsamic', 'olie', 'oil', 'öl', 'olaj', 'noodles', 'nudler', 'instant', 'ramen',
+  'yoghurt', 'yogurt', 'joghurt', 'skyr', 'kefir', 'quark', 'kvark', 'túró', 'ost', 'cheese', 'käse', 'sajt', 'fløde', 'cream', 'sahne', 'tejszín', 'creme', 'krem', 'krém',
+  'med', 'with', 'mit', 'og', 'and', 'und', 'és'].map(w => estWords(w).join(' ')));
+const EST_K = EST.map(r => r.k.map(k => estWords(k).join(' ')));
+const EST_HU = {table: 'beépített tábla', claude: 'Claude'};
+const estimated = x => isObj(x) && own(EST_HU, x.estimate);
+// A név → a tábla EGYETLEN sora ({hu, fdc, per100}), vagy null. Egyszavas kulcs: egy szóval egyezik;
+// többszavas: szóhatáron, sorrendben. Ha a névben tiltó szó van, ami nem egy talált kulcs része:
+// null. Ha több sor talál, kiesik az, amelyiknek minden talált kulcsa egy másik sor hosszabb,
+// szintén talált kulcsának része („søde kartofler” ⊃ „kartofler”). Ha így is több marad: null —
+// kétes esetben nincs becslés.
+function estimateFor(name) {
+  const words = typeof name === 'string' ? estWords(name) : [];
+  if (!words.length) return null;
+  const joined = ' ' + words.join(' ') + ' ';
+  const hits = [];
+  EST_K.forEach((ks, i) => {
+    const m = ks.filter(k => (k.includes(' ') ? joined.includes(' ' + k + ' ') : words.includes(k)));
+    if (m.length) hits.push({i, m});
+  });
+  if (!hits.length) return null;
+  const covered = new Set(hits.flatMap(h => h.m.flatMap(k => k.split(' '))));
+  if (words.some(w => EST_BLOCK.has(w) && !covered.has(w))) return null;
+  const inside = (k, o) => o.m.some(x => x !== k && (' ' + x + ' ').includes(' ' + k + ' '));
+  const left = hits.filter(h => !h.m.every(k => hits.some(o => o !== h && inside(k, o))));
+  if (left.length !== 1) return null;
+  const r = EST[left[0].i];
+  return {hu: r.hu, fdc: r.fdc, per100: {kcal: r.v[0], protein: r.v[1], carbs: r.v[2], fat: r.v[3]}};
+}
+
 // ── számok külső forrásból és űrlapból ──────────────────────────────────────────
 // OFF-érték: szám, vagy tisztán számjegyes szöveg; a tartományon kívüli és a nem véges null.
 function ext(v) {
@@ -617,18 +735,19 @@ function render(d) {
   let card = '';
   if (d.card) {
     const item = doc && Array.isArray(doc.pantry) ? doc.pantry.find(x => isObj(x) && x.id === d.card.pantryId) : null;
-    const p = prod(d.card.code);
+    const p = prod(d.card.code), est = estimated(p);
     if (p || item) {
       const per = p && isObj(p.per100) ? p.per100 : {};
       const serving = p && fin(p.serving_g) > 0 ? p.serving_g : 100;
       const facts = [p && text(p.brand), p && fin(p.pack_g) != null ? `csomag: ${nf(p.pack_g)} g` : null,
                      p && p.source === 'manual' ? 'kézi adat' : p && p.source === 'off' ? 'Open Food Facts' : null,
+                     est ? `≈ becsült (${EST_HU[p.estimate]})` : null,
                      item ? `a kamrában: ${qtyText(item)}` : null].filter(Boolean).join(' · ');
       card = `<div class="sec-head"><span class="lbl">Termék</span><span class="line"></span></div><div class="card">
         <div class="pname">${text(p ? p.name : item.name) || '—'}</div>
         <div class="pbrand">${facts || '—'}</div>
-        <div class="mgrid">${MACROS.map(k => `<div class="mcell"><b>${withUnit(per[k], UNITS[k])}</b><span>${NAMES[k]}</span></div>`).join('')}</div>
-        <p class="empty" style="margin-top:.5rem">100 g-ra${p ? '' : ' — a termék adatai ismeretlenek'}</p>
+        <div class="mgrid">${MACROS.map(k => `<div class="mcell"><b>${est && fin(per[k]) != null ? '≈ ' : ''}${withUnit(per[k], UNITS[k])}</b><span>${NAMES[k]}</span></div>`).join('')}</div>
+        <p class="empty" style="margin-top:.5rem">100 g-ra${!p ? ' — a termék adatai ismeretlenek' : est ? ' — becsült érték, nem a címkéről' : ''}</p>
         ${edit ? `<div class="row"><input id="eatGrams" type="text" inputmode="decimal" autocomplete="off" value="${serving}" aria-label="Mennyit ettél, gramm">
             <span class="unit">g</span><button type="button" class="pri" data-act="eat">Megettem</button></div>
           ${p ? `<div class="row"><button type="button" data-act="pantry-add-pack" style="flex:1 1 0">Kamrába +1 csomag</button></div>
@@ -695,12 +814,13 @@ function render(d) {
   const incompleteNote = !MACROS.some(k => tot[k].incomplete) ? ''
     : `<p class="empty" style="margin-bottom:.6rem">Van tétel hiányzó tápértékkel — ${MACROS.some(k => tot[k].incomplete && tot[k].known > 0)
         ? 'az összeg ezért „legalább”' : 'az összeg ezért ismeretlen'}.</p>`;
+  const estNote = entries.some(estimated) ? '<p class="empty" style="margin-bottom:.6rem">Van becsült tétel (≈) — az összeg ezért közelítő.</p>' : '';
   const list = entries.length ? entries.map(e => {
     const del = edit && idAttr(e.id) ? `<div class="act"><button type="button" class="sq ghost" data-act="log-del"${idAttr(e.id)} aria-label="Tétel törlése">×</button></div>` : '';
     return `<div class="item"><div class="txt"><div class="nm">${text(e.name) || '—'}</div>
-      <div class="sub">${text(e.time) || '—'} · ${withUnit(e.grams, 'g')} · ${withUnit(e.kcal, 'kcal')} · F ${nf(e.protein)} · Sz ${nf(e.carbs)} · Zs ${nf(e.fat)}</div></div>${del}</div>`;
+      <div class="sub">${text(e.time) || '—'} · ${withUnit(e.grams, 'g')} · ${withUnit(e.kcal, 'kcal')} · F ${nf(e.protein)} · Sz ${nf(e.carbs)} · Zs ${nf(e.fat)}${estimated(e) ? ' · ≈ becsült' : ''}</div></div>${del}</div>`;
   }).join('') : '<p class="empty">Ma még nincs bejegyzés.</p>';
-  $('todayBody').innerHTML = `${dayLine}${dayBtns}<p class="lbl" style="margin-bottom:.6rem">${goalNote}</p>${rows}${incompleteNote}${list}`;
+  $('todayBody').innerHTML = `${dayLine}${dayBtns}<p class="lbl" style="margin-bottom:.6rem">${goalNote}</p>${rows}${incompleteNote}${estNote}${list}`;
 
   // ── kamra ──
   const pantry = (Array.isArray(doc.pantry) ? doc.pantry : []).filter(isObj);
@@ -988,8 +1108,12 @@ function saveManual() {
   if (Object.values(n).some(v => v != null && isNaN(v))) return nope('A számmezőkbe 0 és 100000 közötti szám kerülhet (vagy maradjon üres, ha nem tudod).');
   if (code && !/^\d{6,14}$/.test(code)) return nope('A vonalkód 6–14 számjegy lehet (vagy maradjon üres).');
   if (!code) code = rid('m_');
-  const p = {name, brand: brand || null, per100: {kcal: n.kcal, protein: n.protein, carbs: n.carbs, fat: n.fat},
+  // Ha a négy tápérték-mező mind üres, és a név egy alapélelmiszer a beépített táblában: ≈ becsült
+  // érték, JELÖLVE (estimate: 'table'). Ha bármelyik ki van töltve, az a címke — becslés nincs.
+  const blank = MACROS.every(k => n[k] == null), est = blank ? estimateFor(name) : null;
+  const p = {name, brand: brand || null, per100: est ? est.per100 : {kcal: n.kcal, protein: n.protein, carbs: n.carbs, fat: n.fat},
              pack_g: n.pack != null && n.pack > 0 ? n.pack : null, serving_g: null, source: 'manual', added: today()};
+  if (est) p.estimate = 'table';
   if (!canEdit()) {
     S.found[code] = p;
     say('Ez a lap most nem tud írni, ezért a termék csak itt, most látszik — nem mentődött.');
@@ -1000,8 +1124,12 @@ function saveManual() {
     const was = own(doc.products, code) && isPend(doc.products[code]);
     doc.products[code] = clone(p);
     if (was) for (const it of doc.pantry) if (isObj(it) && it.code === code && it.name === PENDING_NAME) it.name = name;
-  }, undefined, 'Termék felvéve: ' + name);
-  if (c.ok) { say('Felvéve: ' + name); showCard(code); }
+  }, undefined, 'Termék felvéve: ' + name + (est ? ` (≈ becsült: ${est.hu})` : ''));
+  if (c.ok) {
+    say('Felvéve: ' + name + (est ? ` — a tápérték ≈ becsült (beépített tábla: ${est.hu}), nem a címkéről.`
+      : blank ? ' — tápérték nélkül. Ha kéred, a telefonos Claude megbecsüli (≈ jelölve).' : ''));
+    showCard(code);
+  }
   return c.done;
 }
 
@@ -1141,6 +1269,8 @@ function eat(o) {
   const m = macros(p && p.per100, grams);
   if (MACROS.some(k => m[k] != null && m[k] > MAXN)) return nope('Ez a mennyiség ezzel a tápértékkel túl nagy számot adna — ellenőrizd a grammot és a termék adatait.');
   const entry = Object.assign({id: rid('l_'), code: p ? code : null, name, grams}, m, {time: nowTime()});
+  // A becsült tápértékű termékből számolt tétel is becsült: a jelölés vele megy a naplóba.
+  if (estimated(p) && MACROS.some(k => m[k] != null)) entry.estimate = p.estimate;
   const day = today();
   let unknownPack = false;
   const c = change(doc => {
@@ -1161,7 +1291,7 @@ function eat(o) {
         if (q <= 0) doc.pantry.splice(i, 1); else it.qty = q;
       } else unknownPack = true;
     }
-  }, undefined, () => 'Naplózva: ' + name + ', ' + szam(grams) + ' g' + (unknownPack ? ' (a kamrában nem csökkent: ismeretlen a csomag tömege)' : ''));
+  }, undefined, () => 'Naplózva: ' + name + ', ' + szam(grams) + ' g' + (entry.estimate ? ' (≈ becsült)' : '') + (unknownPack ? ' (a kamrában nem csökkent: ismeretlen a csomag tömege)' : ''));
   if (c.ok) say('Naplózva: ' + name + (unknownPack ? ' — a csomag tömege ismeretlen, ezért a kamra mennyisége nem változott; állítsd kézzel.' : ''));
   return c.done;
 }
@@ -1536,8 +1666,11 @@ function demoDoc() {
     '5990000000024': {name: 'Görög joghurt 2%', brand: 'Minta Tej', per100: {kcal: 73, protein: 9.5, carbs: 3.9, fat: 2}, pack_g: 400, serving_g: 150, source: 'off', added: d},
     '5990000000031': {name: 'Csirkemell filé', brand: null, per100: {kcal: 110, protein: 23, carbs: 0, fat: 1.5}, pack_g: 600, serving_g: null, source: 'off', added: d},
     'm_demobanan': {name: 'Banán', brand: null, per100: {kcal: 89, protein: 1.1, carbs: 22.8, fat: 0.3}, pack_g: null, serving_g: 120, source: 'manual', added: d},
+    // csak névvel felvitt alapélelmiszer: a beépített tábla ≈ becsült értéke, jelölve
+    'm_demorepa': {name: 'Sárgarépa', brand: null, per100: estimateFor('Sárgarépa').per100, pack_g: null, serving_g: null, source: 'manual', estimate: 'table', added: d},
   };
-  const e = (id, code, grams, time) => Object.assign({id, code, name: P[code].name, grams}, macros(P[code].per100, grams), {time});
+  const e = (id, code, grams, time) => Object.assign({id, code, name: P[code].name, grams}, macros(P[code].per100, grams), {time},
+                                                     P[code].estimate ? {estimate: P[code].estimate} : {});
   const set = (kcal, protein_g, carbs_g, fat_g) => ({kcal, protein_g, carbs_g, fat_g});
   return {version: 1, rev: 0,
     targets: {sets: {strength: set(2500, 170, 290, 80), hyrox: set(2700, 170, 340, 80), rest: set(2200, 170, 230, 75), maintenance: set(2800, 170, 340, 85)},
@@ -1547,7 +1680,7 @@ function demoDoc() {
              {id: 'p_demo2', code: '5990000000024', name: 'Görög joghurt 2%', qty: 3, unit: 'pack', added: d},
              {id: 'p_demo3', code: '5990000000031', name: 'Csirkemell filé', qty: 450, unit: 'g', added: d}],
     log: {[d]: [e('l_demo1', '5990000000017', 80, '07:10'), e('l_demo2', '5990000000024', 200, '07:10'),
-                e('l_demo3', 'm_demobanan', 120, '10:30'), e('l_demo4', '5990000000031', 220, '12:45')]},
+                e('l_demo3', 'm_demobanan', 120, '10:30'), e('l_demo4', '5990000000031', 220, '12:45'), e('l_demo5', 'm_demorepa', 150, '12:45')]},
     days: {}};
 }
 
@@ -1606,7 +1739,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target &&
 // Tesztekhez és hibakereséshez — a lap gombjai ugyanezeket hívják.
 const Kamra = {offToProduct, macros, totals, weekday, weekDates, lookup, saveManual, addPantry, pantryStep, pantryRemove, eat, logDelete,
                setDay, maintenanceWeek, openTargets, saveTargets, startScan, stopScan, toggleTorch, load, flush: () => kick(), timing: T, doc: () => S.doc,
-               kindFromTags, shelfGuide, expiry, daysLeft, openPack, openItem, saveItem, bulkAdd, bulkUndo, SHELF};
+               kindFromTags, shelfGuide, expiry, daysLeft, openPack, openItem, saveItem, bulkAdd, bulkUndo, SHELF, estimateFor, EST};
 
 window.addEventListener('DOMContentLoaded', () => {
   if (DEMO) $('homeLink').href = './?demo=1';

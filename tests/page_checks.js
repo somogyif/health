@@ -1705,6 +1705,101 @@ check('kamra kézi űrlap: vonalkóddal a vonalkód a kulcs; név nélkül vagy 
   }
 });
 
+// ── becsült tápérték: a beépített tábla mentéskor, mindig jelölve (Feri kérése, 2026-12-15) ─
+check('kamra becslés: a név → a tábla EGY sora — dán többes szám és összetett szó, német, magyar; szórészlet, feldolgozott vagy összetett étel, kétes eset: nincs becslés', async () => {
+  const {K} = await kamra();
+  const hu = n => { const r = K.estimateFor(n); return r ? r.hu : null; };
+  const want = {
+    'Økologiske gulerødder 1 kg': 'sárgarépa, nyers', 'Søde kartofler': 'édesburgonya, nyers', 'Kartofler': 'burgonya, nyers',
+    'Hvidløg': 'fokhagyma, nyers', 'Rødløg 500 g': 'vöröshagyma, nyers', 'Forårsløg': 'újhagyma, nyers',
+    'Porre': 'póréhagyma, nyers', 'Lauch': 'póréhagyma, nyers', 'Póré hagyma': 'póréhagyma, nyers',
+    'Hvidvinseddike': 'ecet', 'Æble cider eddike': 'ecet', 'Apple cider vinegar': 'ecet',
+    'Butternut squash': 'sütőtök (butternut), nyers', 'Squash': 'cukkini, nyers',
+    'Iceberg salat': 'jégsaláta, nyers', 'Römersalat': 'római saláta, nyers', 'Rucola': 'rukkola, nyers',
+    'Frilandsæg 10 stk': 'tojás', 'Brune ris': 'barna rizs, száraz', 'Basmati ris': 'fehér rizs, száraz',
+    'Fuldkorns pasta': 'teljes kiőrlésű tészta, száraz', 'Frisk pasta': 'friss tészta', 'Spaghetti': 'száraz tészta',
+    'Banán': 'banán', 'Bananer': 'banán', 'Äpfel': 'alma', 'Görögdinnye': 'görögdinnye', 'Vandmelon': 'görögdinnye',
+    // ékezet nélkül begépelve, és szétbontott (NFD) ékezettel is ugyanaz
+    'Sargarepa': 'sárgarépa, nyers', 'Forarsløg': 'újhagyma, nyers', 'Bana\u0301n': 'banán', 'Gorogdinnye': 'görögdinnye',
+  };
+  for (const [n, w] of Object.entries(want)) must(hu(n) === w, `${n} → ${hu(n)} (várt: ${w})`);
+  for (const n of ['Løgnerbrød', 'Soltørrede tomater', 'Æble juice', 'Pasta salat', 'Banan chips', 'Jordbær syltetøj', 'Tomat ketchup',
+                   'Kylling med løg', 'Gulerødder og ærter', 'Overnight oats', 'Avocado olie', 'Æble cider', 'Æble banan', 'Kyllingebryst',
+                   'Gule ærter', 'Rødkål', 'Protein pasta', '', '   ', '3 stk'])
+    must(hu(n) === null, `${JSON.stringify(n)} → ${hu(n)} (várt: nincs becslés)`);
+  for (const v of [null, undefined, 42, {}, ['Banán']]) must(K.estimateFor(v) === null, `nem szöveg: ${JSON.stringify(v)}`);
+});
+check('kamra becslés: üres tápértékkel mentett alapélelmiszer → a tábla értéke, JELÖLVE (estimate: table), és a toast, az üzenet, a kártya kimondja; kitöltött mezőnél (0 is) a címke marad, becslés nincs', async () => {
+  const {K, srv, p, txt} = await kamra();
+  fillManual(p, {mName: 'Økologiske gulerødder'});
+  await K.saveManual(); await settle(10);
+  const pr = Object.values(srv.doc.products)[0], row = K.EST.find(r => r.hu === 'sárgarépa, nyers');
+  must(pr.estimate === 'table' && JSON.stringify(pr.per100) === JSON.stringify({kcal: row.v[0], protein: row.v[1], carbs: row.v[2], fat: row.v[3]}), JSON.stringify(pr));
+  must(/^✓ Termék felvéve: Økologiske gulerødder \(≈ becsült: sárgarépa, nyers\) — mentve$/.test(p.el('toast').textContent), `toast: „${p.el('toast').textContent}”`);
+  must(/a tápérték ≈ becsült \(beépített tábla: sárgarépa, nyers\), nem a címkéről/.test(txt('msg')), `üzenet: ${txt('msg')}`);
+  const card = txt('productCard');
+  must(card.includes('≈ becsült (beépített tábla)') && card.includes(`≈ ${row.v[0]} kcal`) && card.includes('becsült érték, nem a címkéről'), `kártya: ${card}`);
+  const byName = n => Object.values(srv.doc.products).find(x => x.name === n);
+  fillManual(p, {mName: 'Gulerødder', mKcal: '35'});
+  await K.saveManual();
+  must(byName('Gulerødder') && !('estimate' in byName('Gulerødder')) && JSON.stringify(byName('Gulerødder').per100) === '{"kcal":35,"protein":null,"carbs":null,"fat":null}', JSON.stringify(byName('Gulerødder')));
+  must(!txt('productCard').includes('≈'), `címkés termék kártyáján ≈: ${txt('productCard')}`);
+  fillManual(p, {mName: 'Tomater', mFat: '0'});
+  await K.saveManual();
+  must(byName('Tomater') && !('estimate' in byName('Tomater')) && byName('Tomater').per100.fat === 0 && byName('Tomater').per100.kcal === null, JSON.stringify(byName('Tomater')));
+  fillManual(p, {mName: 'Házi pogácsa'});
+  await K.saveManual();
+  must(byName('Házi pogácsa') && !('estimate' in byName('Házi pogácsa')) && Object.values(byName('Házi pogácsa').per100).every(v => v === null), JSON.stringify(byName('Házi pogácsa')));
+  must(/tápérték nélkül\. Ha kéred, a telefonos Claude megbecsüli \(≈ jelölve\)/.test(txt('msg')), `üzenet: ${txt('msg')}`);
+  must(srv.puts.length === 4 && !srv.rejected.length, `${srv.puts.length} írás, elutasítva: ${srv.rejected}`);
+});
+check('kamra becslés: a becsült termékből evett tétel is becsült — a jelölés a naplóba megy, a lista és a napi összeg kimondja; a címkés termék tétele jelöletlen; a Claude becslése „(Claude)”', async () => {
+  const REPA = {name: 'Répa (teszt)', brand: null, per100: {kcal: 41, protein: 0.9, carbs: 6.8, fat: 0.2}, pack_g: null, serving_g: null, source: 'manual', estimate: 'table', added: '2026-11-10'};
+  const CL = {...REPA, name: 'Leves-zöldség (teszt)', estimate: 'claude'};
+  const {K, srv, p, txt} = await kamra({...emptyDoc(), products: {'m_repa1': REPA, 'm_cl001': CL, '111111': TUNA}});
+  await K.eat({code: 'm_repa1', grams: 200}); await settle(10);
+  const e = srv.doc.log[KDAY][0];
+  must(e.estimate === 'table' && e.kcal === 82, JSON.stringify(e));
+  must(/^✓ Naplózva: Répa \(teszt\), 200 g \(≈ becsült\) — mentve$/.test(p.el('toast').textContent), `toast: „${p.el('toast').textContent}”`);
+  const day = txt('todayBody');
+  must(day.includes('· ≈ becsült') && day.includes('Van becsült tétel (≈) — az összeg ezért közelítő.'), `mai nap: ${day}`);
+  await K.eat({code: '111111', grams: 80}); await settle(10);
+  const t = srv.doc.log[KDAY].find(x => x.code === '111111');
+  must(t && !('estimate' in t), `a címkés termék tétele jelölést kapott: ${JSON.stringify(t)}`);
+  await K.lookup('m_cl001');
+  must(txt('productCard').includes('≈ becsült (Claude)'), `Claude becslése a kártyán: ${txt('productCard')}`);
+  await K.logDelete(e.id); await settle(10);
+  must(!txt('todayBody').includes('közelítő') && !txt('todayBody').includes('≈'), `a becsült tétel törlése után: ${txt('todayBody')}`);
+  must(!srv.rejected.length, `a Worker-másolat elutasította: ${srv.rejected}`);
+});
+check('kamra becslés: a demóban egy kitalált, csak névvel felvitt termék a tábla értékével, jelölve — a naplóban és a napi összegnél is látszik', async () => {
+  const d = await kamra(null, {url: 'https://somogyif.github.io/health/kamra.html?demo=1'});
+  const doc = d.K.doc(), est = Object.entries(doc.products).filter(([, x]) => 'estimate' in x);
+  must(est.length === 1 && est[0][1].estimate === 'table' && JSON.stringify(est[0][1].per100) === JSON.stringify(d.K.estimateFor(est[0][1].name).per100), JSON.stringify(est));
+  const le = Object.values(doc.log).flat().filter(x => 'estimate' in x);
+  must(le.length === 1 && le[0].estimate === 'table' && le[0].code === est[0][0], JSON.stringify(le));
+  must(d.txt('todayBody').includes('· ≈ becsült') && d.txt('todayBody').includes('közelítő'), d.txt('todayBody'));
+  must(!invalidDoc(doc).length, invalidDoc(doc).join('; '));
+});
+check('kamra becslés: a beépített tábla ép — soronként 4 szám a Worker tartományában, az energia egyezik a makrókkal (4/4/9, rost 2), egy kulcs egy sorhoz tartozik, és magában a saját sorát adja', async () => {
+  const {K} = await kamra();
+  must(K.EST.length >= 40, `csak ${K.EST.length} sor`);
+  const seen = new Map(), norm = k => k.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ');
+  for (const r of K.EST) {
+    must(typeof r.hu === 'string' && r.hu && Number.isInteger(r.fdc) && r.fdc > 0 && Array.isArray(r.v) && r.v.length === 4
+         && r.v.every(x => typeof x === 'number' && x >= 0 && x <= 100000) && typeof r.r === 'number' && r.r >= 0 && Array.isArray(r.k) && r.k.length, JSON.stringify(r));
+    const [kcal, pr, c, f] = r.v, calc = 4 * pr + 4 * c + 9 * f + 2 * r.r;
+    // az ecet energiájának nagyobb része ecetsav (≈ 3,6 kcal/g): a négy makró nem fedi le
+    if (r.hu !== 'ecet') must(Math.abs(kcal - calc) <= Math.max(8, 0.2 * kcal), `${r.hu}: ${kcal} kcal, a makrókból ${calc.toFixed(1)}`);
+    for (const k of r.k) {
+      must(!seen.has(norm(k)) || seen.get(norm(k)) === r.hu, `a(z) „${k}” kulcs két sorban: ${seen.get(norm(k))} és ${r.hu}`);
+      seen.set(norm(k), r.hu);
+      const got = K.estimateFor(k);
+      must(got && got.hu === r.hu, `a(z) „${k}” kulcs magában nem a saját sorát adja: ${got && got.hu}`);
+    }
+  }
+});
+
 // ── kamra-lista ─────────────────────────────────────────────────────────────────
 check('kamra lista: Kamrába +1 csomag (ugyanaz a termék összevonva), grammban külön tétel; a lista mutatja', async () => {
   const {K, srv, txt} = await kamra({...emptyDoc(), products: {'111111': TUNA}});
@@ -2385,6 +2480,8 @@ function invalidDoc(d) {
   const date = (v, hol) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof v === 'string' ? v : ''); const x = m && new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
     if (!m || x.getUTCFullYear() !== +m[1] || x.getUTCMonth() !== +m[2] - 1 || x.getUTCDate() !== +m[3]) bad(`${hol}: dátum ${JSON.stringify(v)}`); };
   const name = (v, hol) => { if (typeof v !== 'string' || !v.length || v.length > 200) bad(`${hol}: név ${String(JSON.stringify(v)).slice(0, 30)}`); };
+  // becsült tápérték (2026-12-15): 'table' vagy 'claude', és legalább egy szám a makrók között
+  const estOk = (v, m) => (v === 'table' || v === 'claude') && obj(m) && ['kcal', 'protein', 'carbs', 'fat'].some(k => typeof m[k] === 'number');
   const D = ['strength', 'hyrox', 'rest', 'maintenance'];
   if (!obj(d)) return ['nem objektum'];
   keys(d, ['version', 'rev', 'targets', 'products', 'pantry', 'log', 'days'], 'dokumentum');
@@ -2406,7 +2503,8 @@ function invalidDoc(d) {
     if (!code.length || code.length > 40) bad(`termékkód hossza: ${code}`);
     if (code.startsWith('m_') ? !/^m_[A-Za-z0-9]{4,32}$/.test(code) : !/^\d{6,14}$/.test(code)) bad(`termékkód: ${code}`);
     if (!obj(p)) { bad(`termék ${code}`); continue; }
-    keysOpt(p, ['name', 'brand', 'per100', 'pack_g', 'serving_g', 'source', 'added'], ['kind', 'open_days'], `termék ${code}`);
+    keysOpt(p, ['name', 'brand', 'per100', 'pack_g', 'serving_g', 'source', 'added'], ['kind', 'open_days', 'estimate'], `termék ${code}`);
+    if (has(p, 'estimate') && !estOk(p.estimate, p.per100)) bad(`estimate ${code}: ${JSON.stringify(p.estimate)}`);
     if (has(p, 'kind') && !(typeof p.kind === 'string' && /^[a-z][a-z_]{0,23}$/.test(p.kind))) bad(`kind ${code}: ${JSON.stringify(p.kind)}`);
     if (has(p, 'open_days') && !(Number.isInteger(p.open_days) && p.open_days >= 1 && p.open_days <= 365)) bad(`open_days ${code}: ${JSON.stringify(p.open_days)}`);
     name(p.name, `termék ${code}`); if (p.brand !== null) name(p.brand, `márka ${code}`);
@@ -2431,7 +2529,8 @@ function invalidDoc(d) {
     if (!Array.isArray(list)) { bad(`log.${day}`); continue; }
     for (const e of list) {
       if (!obj(e)) { bad('napló-tétel'); continue; }
-      keys(e, ['id', 'code', 'name', 'grams', 'kcal', 'protein', 'carbs', 'fat', 'time'], `napló ${e.id}`);
+      keysOpt(e, ['id', 'code', 'name', 'grams', 'kcal', 'protein', 'carbs', 'fat', 'time'], ['estimate'], `napló ${e.id}`);
+      if (has(e, 'estimate') && !estOk(e.estimate, e)) bad(`estimate ${e.id}: ${JSON.stringify(e.estimate)}`);
       if (!/^l_[A-Za-z0-9_-]{1,38}$/.test(e.id)) bad(`napló-azonosító ${e.id}`); uniq(e.id, 'napló');
       codeRef(e.code, `napló ${e.id}`); name(e.name, `napló ${e.id}`); num(e.grams, `grams ${e.id}`, true);
       for (const k of ['kcal', 'protein', 'carbs', 'fat']) numN(e[k], `${k} ${e.id}`);
@@ -2838,6 +2937,12 @@ check('valódi Worker: egy teljes munkamenet MINDEN írására 200 jön, és a r
   await step('célok: mind kitöltve', () => K.saveTargets());
   await step('vissza a heti rendhez', () => K.setDay('auto'));
   await step('evés célok mellett', () => K.eat({code: '8004030341234', grams: 120}));
+  fillManual(p, {mName: 'Økologiske gulerødder'});
+  await step('kézi termék csak névvel: ≈ becsült a beépített táblából (estimate: table)', () => K.saveManual());
+  const repa = Object.keys(K.doc().products).find(c => K.doc().products[c].estimate === 'table');
+  must(repa, 'a csak névvel mentett alapélelmiszer nem kapott becslést');
+  await step('evés a becsült termékből (a tétel is becsült)', () => K.eat({code: repa, grams: 150}));
+  must(w.stored().log[KDAY].some(e => e.estimate === 'table'), 'a becsült tétel jelölése nem jutott el a Worker tárolójáig');
   await step('kamra-tétel eltávolítása', () => K.pantryRemove(pk));
   const puts = w.puts();
   must(puts.length >= 22 && puts.every(c => c.status === 200), `${puts.length} írás, állapotok: ${puts.map(c => c.status)}`);
@@ -2875,6 +2980,13 @@ check('valódi Worker: az üres naplónap ([]) és a törölt nap is elfogadott;
     'ismeretlen naptípus': {...emptyDoc(), days: {[KDAY]: 'cheat'}},
     'jó célok null készletekkel': {...emptyDoc(), targets: {sets: {strength: null, hyrox: null, rest: null, maintenance: null}, schedule: SCHED, updated: KDAY}},
     'túl nagy szám': {...emptyDoc(), log: {[KDAY]: [{...E, kcal: 100001}]}},
+    'becsült napló-tétel': {...emptyDoc(), log: {[KDAY]: [{...E, kcal: 30, estimate: 'claude'}]}},
+    'becsült napló-tétel szám nélkül': {...emptyDoc(), log: {[KDAY]: [{...E, estimate: 'table'}]}},
+    'ismeretlen becslő (napló)': {...emptyDoc(), log: {[KDAY]: [{...E, kcal: 30, estimate: 'usda'}]}},
+    'becsült termék': {...emptyDoc(), products: {'m_becs1': {...TUNA, source: 'manual', estimate: 'table'}}},
+    'becsült termék szám nélkül': {...emptyDoc(), products: {'m_becs2': {...MYST, estimate: 'claude'}}},
+    'becslés null': {...emptyDoc(), products: {'111111': {...TUNA, estimate: null}}},
+    'becslés toString': {...emptyDoc(), products: {'111111': {...TUNA, estimate: 'toString'}}},
   };
   for (const [nev, doc] of Object.entries(cases)) {
     const real = await send(doc), mock = invalidDoc(doc).length ? 400 : 200;
@@ -3108,9 +3220,9 @@ check('kamra visszajelzés: a Megettem és a kézi termék is jelez; a demó kim
   must(/^✓ Naplózva: Tonhal sós lében, 80 g — mentve$/.test(p.el('toast').textContent), `Megettem: „${p.el('toast').textContent}”`);
   await new Promise(r => setTimeout(r, 30));
   must(p.el('toast').hidden === true, 'a sikeres toast nem tűnt el');
-  fillManual(p, {mName: 'Banán'});
+  fillManual(p, {mName: 'Házi pogácsa'});
   await K.saveManual(); await settle(10);
-  must(/^✓ Termék felvéve: Banán — mentve$/.test(p.el('toast').textContent), `kézi termék: „${p.el('toast').textContent}”`);
+  must(/^✓ Termék felvéve: Házi pogácsa — mentve$/.test(p.el('toast').textContent), `kézi termék: „${p.el('toast').textContent}”`);
   // Ismeretlen csomagtömegnél a kamra nem csökken — ezt a toast is kimondja (a #msg fent nem látszik).
   const m = await kamra({...emptyDoc(), products: {'333333': MYST}, pantry: [pit('p_m', '333333', {name: 'Házi lekvár'})]});
   await m.K.eat({code: '333333', pantryId: 'p_m', grams: 20}); await settle(10);
