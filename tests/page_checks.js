@@ -1102,6 +1102,44 @@ check('arculat A: jel a fejlécben és a vissza-linkben, SVG-ikon a pillér-cím
   must(new Set(ids).size === ids.length, `brief: két csempe ugyanazt az ikont kapta: ${ids}`);
 });
 
+// Az A arculat (2026-12-15): app-ikonok és favicon. A PNG-k az arculat/a-finom/app-ikon.svg 1024 px-es
+// rajzolásából készültek, RGB, alfa nélkül (iOS-en az átlátszó rész fekete lenne), metaadat nélkül.
+// A korábbi apple-touch-icon.png adatfolyama csonka volt: a teljes zlib-kibontás ezt is elkapja.
+check('arculat A: app-ikonok (ép PNG, RGB, pontos méret, metaadat nélkül), a favicon.svg az arculatból, a három lap hivatkozza', () => {
+  const zlib = require('node:zlib');
+  const png = f => {
+    const b = fs.readFileSync(path.join(ROOT, f));
+    must(b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), `${f}: nem PNG`);
+    const chunkok = [], idat = [];
+    for (let i = 8; i < b.length;) {
+      const n = b.readUInt32BE(i), t = b.toString('latin1', i + 4, i + 8);
+      chunkok.push(t); if (t === 'IDAT') idat.push(b.subarray(i + 8, i + 8 + n)); i += 12 + n;
+    }
+    must(chunkok[chunkok.length - 1] === 'IEND', `${f}: nincs IEND a végén (csonka fájl)`);
+    let nyers;
+    try { nyers = zlib.inflateSync(Buffer.concat(idat)).length; } catch (e) { throw new Error(`${f}: a képadat nem bontható ki (${e.message})`); }
+    return {w: b.readUInt32BE(16), h: b.readUInt32BE(20), szintipus: b[25], chunkok, nyers};
+  };
+  for (const [f, n] of [['apple-touch-icon.png', 180], ['icon-192.png', 192], ['icon-512.png', 512]]) {
+    const p = png(f);
+    must(p.w === n && p.h === n, `${f}: ${p.w}×${p.h} (${n}×${n} kell)`);
+    must(p.szintipus === 2, `${f}: színtípus ${p.szintipus} (2 kell: RGB, alfa nélkül)`);
+    must(p.nyers === n * (1 + n * 3), `${f}: a kibontott képadat ${p.nyers} bájt, nem ${n * (1 + n * 3)}`);
+    const meta = p.chunkok.filter(t => /^(eXIf|tEXt|iTXt|zTXt|tIME)$/.test(t));
+    must(!meta.length, `${f}: metaadat a nyilvános fájlban: ${meta.join(', ')}`);
+  }
+  must(read('favicon.svg') === read('arculat/a-finom/favicon.svg'), 'a favicon.svg eltér az arculat/a-finom/favicon.svg-től');
+  for (const file of LAPOK) {
+    const h = read(file);
+    must(h.includes('<link rel="icon" type="image/svg+xml" href="favicon.svg">'), `${file}: nincs SVG favicon`);
+    must(h.includes('<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">'), `${file}: nincs PNG tartalék-ikon`);
+    must(h.includes('<link rel="apple-touch-icon" href="apple-touch-icon.png">'), `${file}: nincs apple-touch-icon`);
+  }
+  const m = JSON.parse(read('manifest.webmanifest')), bg = paletta('index.html').sotet.bg;
+  must(m.theme_color === bg && m.background_color === bg, `a manifest színei (${m.theme_color}, ${m.background_color}) nem a sötét --bg (${bg})`);
+  for (const ik of m.icons) { const p = png(ik.src); must(ik.sizes === `${p.w}x${p.h}`, `manifest: ${ik.src} ${ik.sizes}, a fájl ${p.w}x${p.h}`); }
+});
+
 // ── Arculat: tipográfia, kártyák, mozgás (Grok „Refined Warm Data" részletei, 2026-11-17) ──
 // Plus Jakarta minden szövegre, DM Mono csak a számokra és a kis nagybetűs címkékre; a vékony
 // (300) súly nincs betöltve; kártya: 1 px keret + árnyék; csökkentett mozgásnál nincs animáció.
