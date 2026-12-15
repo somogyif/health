@@ -327,7 +327,8 @@ check('napi terv: synced_at nélkül (vagy hibás dátummal) nincs kitalált dá
 // ── Napi terv + Tasks: a két szakaszcím és az ikonok (most látszanak először) ───
 // A sec-label osztálynak nem volt CSS-e (a cím stílus nélkül, a többi szakaszcímtől
 // eltérően jelent meg), a `ti ti-…` ikonokhoz pedig egyik lap sem tölt be ikon-betűkészletet
-// (üres hely a szöveg előtt). Új külső forrást nem veszünk fel: emoji, mint a lap többi részén.
+// (üres hely a szöveg előtt). Új külső forrást nem veszünk fel. 2026-12-15 óta a terv ikonjai
+// is az A arculat SVG-ikonjai a lap rejtett készletéből (korábban emoji).
 const cssRule = sel => {
   const css = (/<style\b[^>]*>([\s\S]*?)<\/style>/i.exec(read('index.html')) || [])[1] || '';
   const m = new RegExp(`(?:^|[}\\s])${sel.replace(/[.:#,]/g, '\\$&')}\\{([^}]*)\\}`).exec(css);
@@ -345,7 +346,7 @@ check('napi terv: a .sec-label szakaszcím ugyanazt a stílust kapja, mint a tö
   // a jelölő nem változott: a két cím továbbra is sec-label
   must(/class="sec-label" id="dayPlanLabel"/.test(read('index.html')), 'a dayPlanLabel már nem sec-label');
 });
-check('napi terv: nincs betöltetlen ikon-betűkészletre mutató ikon; emoji van helyette; nincs új külső forrás', () => {
+check('napi terv: nincs betöltetlen ikon-betűkészletre mutató ikon; minden pill és tanács-doboz a saját SVG-ikonját kapja (nem emojit); nincs új külső forrás', () => {
   const src = read('index.html');
   must(!/class="ti\b/.test(src), 'az index.html-ben még van `ti ti-…` ikon (a betűkészlet nincs betöltve)');
   const hosts = [...new Set([...src.matchAll(/(?:src|href)=["']https?:\/\/([^\/"']+)/g)].map(m => m[1]))].sort();
@@ -358,8 +359,20 @@ check('napi terv: nincs betöltetlen ikon-betűkészletre mutató ikon; emoji va
   const html = p.el('dayPlanBody').innerHTML;
   must(html.includes('Work shifts ×2') && html.includes('Call the bank'), 'a pillek nem jelentek meg (nem bizonyít)');
   must(!/<i\b/.test(html), 'a kirajzolt tervben még <i> ikon-elem van');
-  for (const e of ['☕', '🏋', '📞', '✉', '💼', '✓', '🌙', '⏱'])
-    must(html.includes(e), `hiányzik az ikon: ${e}`);
+  // minden pill a saját ikonját kapja (közvetlenül a szövege előtt), a két tanács-doboz az óráét és a holdét
+  const ikonja = szoveg => (new RegExp(`<use href="#ik-(\\w+)"></use></svg>${szoveg}<`).exec(html) || [])[1];
+  for (const [szoveg, ikon] of [['Work shifts ×2', 'kave'], ['Gym', 'edzes'], ['Call the bank', 'telefon'],
+                                ['Send review', 'level'], ['Prep interview', 'taska'], ['Water plants', 'pipa']])
+    must(ikonja(szoveg) === ikon, `${szoveg}: ${ikonja(szoveg) || 'nincs'} ikon (${ikon} kell)`);
+  for (const ikon of ['ido', 'alvas']) must(html.includes(`<use href="#ik-${ikon}"></use>`), `hiányzik a tanács-doboz ikonja: ${ikon}`);
+  const keszlet = new Set([...src.matchAll(/<symbol id="ik-(\w+)"/g)].map(m => m[1]));
+  for (const ikon of ['kave', 'edzes', 'telefon', 'level', 'taska', 'pipa', 'ido', 'alvas'])
+    must(keszlet.has(ikon), `az ik-${ikon} nincs a lap rejtett készletében`);
+  const svgk = [...html.matchAll(/<svg class="ik"([^>]*)>/g)];
+  must(svgk.length >= 8 && svgk.every(m => /\baria-hidden="true"/.test(m[1]) && /\bfocusable="false"/.test(m[1])),
+       `a terv ikonjai nem aria-hidden SVG-k (${svgk.length} db)`);
+  const maradt = html.match(/[\p{Extended_Pictographic}\u{FE0F}\u{2713}]/gu);
+  must(!maradt, `emoji (vagy ✓-ikon) maradt a tervben: ${maradt}`);
 });
 
 // ── Tasks kártya: az ismeretlen címke itt sem lehet zöld ────────────────────────
@@ -1128,8 +1141,8 @@ check('arculat A: jel a fejlécben és a vissza-linkben, SVG-ikon a pillér-cím
 // rejtett táblázata), és a teljes kiírt jelölésben nem maradhat emoji-ábra (Unicode
 // Extended_Pictographic) vagy emoji-megjelenítés (U+FE0F). A bemenet emojijait előbb lehúzza: a lap
 // SAJÁT jelölését méri, nem a külső szöveget. Tartalomként marad a ✨ az izom-lista bejegyzéseiben.
-// A rejtett készletben csak a használt ikon áll, és minden használt ikon benne van.
-// A napi terv kártyája (dayPlanBody) a következő lépésben jön: addig kimarad a mérésből.
+// A rejtett készletben csak a használt ikon áll, és minden használt ikon benne van. A napi terv
+// kártyáján a ✓ is ikon volt (a „check” pill), ott azt is nézi.
 const emojiLe = v => JSON.parse(JSON.stringify(v).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, ''));
 function ikonAllapot(eso, napszak) {
   const d = emojiLe(demo());
@@ -1175,12 +1188,12 @@ check('arculat A: az index felületi jelzései SVG-ikonok, nem emojik (minden á
   }
   // a vizsgált jelölés: a statikus rész, minden kiírt elem és a grafikon-feliratok
   const vizsgalt = [['statikus jelölés', statikus], ...mind.flatMap(a => [
-    ...a.elemek.filter(e => e.id !== 'dayPlanBody').map(e => [`#${e.id || '(id nélkül)'}`, e.innerHTML]),
+    ...a.elemek.map(e => [`#${e.id || '(id nélkül)'}`, e.innerHTML]),
     ['grafikon-felirat', a.feliratok.join(' | ')]])];
   const talalat = new Set();
   for (const [hol, h] of vizsgalt) {
     const t = h.replace(/<div class="mstat">[^<]*<\/div>/g, m => m.replace(/✨/gu, ''));
-    for (const m of t.matchAll(/[\p{Extended_Pictographic}\u{FE0F}]/gu))
+    for (const m of t.matchAll(hol === '#dayPlanBody' ? /[\p{Extended_Pictographic}\u{FE0F}\u{2713}]/gu : /[\p{Extended_Pictographic}\u{FE0F}]/gu))
       talalat.add(`${hol}: …${t.slice(Math.max(0, m.index - 24), m.index + 14).replace(/\s+/g, ' ')}…`);
   }
   must(!talalat.size, `emoji a lap saját jelölésében (${talalat.size} hely): ${[...talalat].slice(0, 14).join(' · ')}`);
