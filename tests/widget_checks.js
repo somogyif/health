@@ -236,24 +236,54 @@ check('widgetek: kicsi (állapot / következő), közepes, nagy, zárképernyő 
 
 check('hangulat-szín: a háttér a nap állapota (jó / közepes / pihenős / nincs mai adat / este)', async () => {
   const {api} = await load();
-  const bg = m => { const g = api.widget(m, 'medium').backgroundGradient; return g ? g.colors.map(c => c.hex).join('>') : 'nincs'; };
+  // 2026-12-15, A arculat: egy szín, színátmenet nélkül, és minden méretben ugyanaz.
+  const bg = m => {
+    const k = ['small', 'medium', 'large'].map(cs => { const w = api.widget(m, cs); return w.backgroundGradient ? 'színátmenet' : w.backgroundColor ? w.backgroundColor.hex : 'nincs'; });
+    return new Set(k).size === 1 ? k[0] : k.join(' / ');
+  };
   const reggel = rec => api.model(adat({day_plan: {today: {recovery: rec}}}), MA);
-  must(bg(reggel('high')) === '#15803d>#166534', `jó: ${bg(reggel('high'))}`);
-  must(bg(reggel('moderate')) === '#c2410c>#9a3412', `közepes: ${bg(reggel('moderate'))}`);
-  must(bg(reggel('low')) === '#4338ca>#3730a3', `pihenős: ${bg(reggel('low'))}`);
-  must(bg(reggel('unknown')) === '#475569>#334155', `ismeretlen: ${bg(reggel('unknown'))}`);
-  must(bg(api.model(adat({synced_at: '2026-11-16 20:02'}), MA)) === '#475569>#334155', 'a régi adat színes állapotot kapott');
+  must(bg(reggel('high')) === '#0f766e', `jó: ${bg(reggel('high'))}`);
+  must(bg(reggel('moderate')) === '#c2410c', `közepes: ${bg(reggel('moderate'))}`);
+  must(bg(reggel('low')) === '#4338ca', `pihenős: ${bg(reggel('low'))}`);
+  must(bg(reggel('unknown')) === '#475569', `ismeretlen: ${bg(reggel('unknown'))}`);
+  must(bg(api.model(adat({synced_at: '2026-11-16 20:02'}), MA)) === '#475569', 'a régi adat színes állapotot kapott');
   const este = bb => api.model(adat({synced_at: '2026-11-17 20:02', garmin: {bb_current: bb, steps: 1}}), at(2026, 11, 17, 21));
-  must(bg(este(60)) === '#1e40af>#1e3a8a' && bg(este(20)) === '#4338ca>#3730a3' && bg(este(null)) === '#475569>#334155',
+  must(bg(este(60)) === '#1e40af' && bg(este(20)) === '#4338ca' && bg(este(null)) === '#475569',
        `este: ${bg(este(60))} / ${bg(este(20))} / ${bg(este(null))}`);
 });
 
 check('hangulat-szín: minden háttérszínen a fehér szöveg legalább 4.5:1', async () => {
   const blokk = /const PALETTAK = \{([\s\S]*?)\};/.exec(SRC);
   must(blokk, 'nincs PALETTAK (nem bizonyít)');
+  // 2026-12-15, A arculat: állapotonként egy szín. A darabszám helyett a pontos állapotlista a mérce:
+  // mind a hat állapot megvan, mindegyikhez pontosan egy szín, és nincs a blokkban ellenőrizetlen szín.
+  const ALLAPOTOK = ['jo', 'kozepes', 'piheno', 'ismeretlen', 'este', 'este-alacsony'];
+  const szinek = Object.fromEntries([...blokk[1].matchAll(/'?([\w-]+)'?\s*:\s*'(#[0-9a-f]{6})'/gi)].map(x => [x[1], x[2]]));
   const hexek = [...blokk[1].matchAll(/#[0-9a-f]{6}/gi)].map(x => x[0]);
-  must(hexek.length >= 12, `kevés szín (nem bizonyít): ${hexek}`);
-  for (const h of hexek) must(kontraszt('#ffffff', h) >= 4.5, `${h}: fehérrel csak ${kontraszt('#ffffff', h).toFixed(2)}:1`);
+  must(JSON.stringify(Object.keys(szinek).sort()) === JSON.stringify([...ALLAPOTOK].sort()) && hexek.length === ALLAPOTOK.length,
+       `a PALETTAK nem a hat állapot egy-egy színe (nem bizonyít): ${JSON.stringify(szinek)} · ${hexek}`);
+  for (const [k, h] of Object.entries(szinek)) must(kontraszt('#ffffff', h) >= 4.5, `${k} ${h}: fehérrel csak ${kontraszt('#ffffff', h).toFixed(2)}:1`);
+});
+
+// Az A arculat (2026-12-15): a widget háttérszínei az arculat --nap-*-1 tokenjei
+// (arculat/a-finom/tokens.css, forrása az arculat/epit.js); az arculatban a -2 ugyanaz (nincs
+// színátmenet), a betű fehér. Az este-alacsony a pihenős színe. A widgetben nincs színátmenet.
+check('arculat A: a widget háttérszínei az arculat nap-tokenjei, színátmenet nélkül', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'arculat/a-finom/tokens.css'), 'utf8');
+  const tok = Object.fromEntries([...((/:root\s*\{([^}]*)\}/.exec(css) || [])[1] || '').matchAll(/--(nap-[\w-]+)\s*:\s*([^;]+);/g)]
+    .map(m => [m[1], m[2].trim().toLowerCase()]));
+  must(Object.keys(tok).length >= 15, `a tokens.css nap-tokenjei nem olvashatók (nem bizonyít): ${Object.keys(tok).length}`);
+  const blokk = (/const PALETTAK = \{([\s\S]*?)\};/.exec(SRC) || [])[1] || '';
+  const szinek = Object.fromEntries([...blokk.matchAll(/'?([\w-]+)'?\s*:\s*'(#[0-9a-f]{6})'/gi)].map(x => [x[1], x[2].toLowerCase()]));
+  const hibak = [];
+  for (const k of ['jo', 'kozepes', 'piheno', 'ismeretlen', 'este']) {
+    if (szinek[k] !== tok[`nap-${k}-1`]) hibak.push(`${k}: ${szinek[k]} ≠ az arculat ${tok[`nap-${k}-1`]}`);
+    if (tok[`nap-${k}-1`] !== tok[`nap-${k}-2`]) hibak.push(`${k}: az arculatban színátmenet van`);
+    if (tok[`nap-${k}-fg`] !== '#ffffff') hibak.push(`${k}: az arculat betűszíne nem fehér (a widget fehérrel ír)`);
+  }
+  if (szinek['este-alacsony'] !== szinek.piheno) hibak.push(`este-alacsony: ${szinek['este-alacsony']} ≠ pihenős ${szinek.piheno}`);
+  must(!hibak.length, hibak.join(' · '));
+  must(!/LinearGradient|backgroundGradient/.test(SRC), 'a widgetben színátmenet maradt (A arculat: nincs színátmenet)');
 });
 
 check('alvás-oszlopok: az utolsó 7 éjszaka, a mai teli fehér; adat nélkül nincs oszlop', async () => {

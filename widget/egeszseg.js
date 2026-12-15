@@ -381,28 +381,20 @@ function ertesites(d, hiba, most, k) {
 // ── Scriptable-réteg: „hangulat-szín” (B irány, Feri választása 2026-11-17) ─────
 // A widget háttere a nap állapota: zöld = jó nap, borostyán = közepes, indigó = pihenős,
 // pala = nincs mai adat; este mélykék (alacsony akkunál indigó). Minden szöveg fehér — a
-// színpárok fehérrel legalább 4.5:1-esek (a tests/widget_checks.js kiszámolja).
+// színek fehérrel legalább 4.5:1-esek (a tests/widget_checks.js kiszámolja).
+// Az A arculat (2026-12-15): egy szín, színátmenet nélkül; az értékek az arculat --nap-*-1
+// tokenjei (arculat/a-finom/tokens.css). A jó nap színe a márka zöldje.
 
 const PALETTAK = {
-  jo: ['#15803d', '#166534'], kozepes: ['#c2410c', '#9a3412'], piheno: ['#4338ca', '#3730a3'],
-  ismeretlen: ['#475569', '#334155'], este: ['#1e40af', '#1e3a8a'], 'este-alacsony': ['#4338ca', '#3730a3'],
+  jo: '#0f766e', kozepes: '#c2410c', piheno: '#4338ca',
+  ismeretlen: '#475569', este: '#1e40af', 'este-alacsony': '#4338ca',
 };
 
 const feher = (alfa = 1) => new Color('#ffffff', alfa);
 const kerek = meret => (typeof Font.boldRoundedSystemFont === 'function' ? Font.boldRoundedSystemFont(meret) : Font.boldSystemFont(meret));
 
 function hatter(w, paletta) {
-  const [a, b] = PALETTAK[paletta] || PALETTAK.ismeretlen;
-  if (typeof LinearGradient === 'function') {
-    const g = new LinearGradient();
-    g.colors = [new Color(a), new Color(b)];
-    g.locations = [0, 1];
-    g.startPoint = new Point(0, 0);
-    g.endPoint = new Point(1, 1);
-    w.backgroundGradient = g;
-  } else {
-    w.backgroundColor = new Color(a);
-  }
+  w.backgroundColor = new Color(PALETTAK[paletta] || PALETTAK.ismeretlen);
 }
 
 function szovegbe(hol, szoveg, betu, sorok, alfa) {
