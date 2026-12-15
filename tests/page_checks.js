@@ -121,6 +121,9 @@ function page(file, opt = {}) {
   for (const s of scriptsOf(file)) vm.runInContext(s.code, ctx, {filename: s.name});
   return {
     ctx, calls, store, loc, el: byId,
+    // a lap összes eleme (az id-jűek; a body-ba fűzöttek a body.children-ben): az arculat-őr a
+    // teljes kiírt jelölést nézi
+    all: () => [...els.values()], body,
     fire: (t, ev) => (listeners[t] || []).forEach(f => f(Object.assign({type: t.replace(/^document:/, '')}, ev))),
     run: code => vm.runInContext(code, ctx),
   };
@@ -189,7 +192,7 @@ check('napi terv: a demó adattal a Day plan és a Tasks kártya látszik, és n
     must(p.el(sec).style.display !== 'none', `${sec} rejtve maradt (display=${p.el(sec).style.display})`);
     must(p.el(body).textContent.includes(szo), `${body} nem a demó tartalmát mutatja: "${p.el(body).textContent.replace(/\s+/g, ' ').slice(0, 80)}"`);
   }
-  must(p.el('dayPlanLabel').textContent.includes('Tomorrow'), `a címke nem az esti kontextusé: ${p.el('dayPlanLabel').textContent}`);
+  must(p.el('dayPlanHead').textContent.includes('Tomorrow'), `a címke nem az esti kontextusé: ${p.el('dayPlanHead').textContent}`);
 });
 check('napi terv: day_plan / tasks nélkül a két szakasz rejtve marad', () => {
   const d = demo(); delete d.day_plan; delete d.tasks;
@@ -268,17 +271,18 @@ const planView = (now, mut) => {
   const d = demo(); mut(d);
   const p = page('index.html', {now});
   p.ctx.render(d);
-  return {text: p.el('dayPlanBody').textContent.replace(/\s+/g, ' '), head: p.el('dayPlanLabel').textContent};
+  // a fejléc szövege a saját elemében áll (az ikon előtte, a jelölésben; az arculat-őr nézi)
+  return {text: p.el('dayPlanBody').textContent.replace(/\s+/g, ' '), head: p.el('dayPlanHead').textContent};
 };
 const syncAt = (stampStr, context) => d => { d.synced_at = stampStr; d.day_plan.context = context; };
 check('napi terv: a dátum a synced_at napja; ugyanazon a napon nézve Today/Tonight/Tomorrow', () => {
   // a demó synced_at-je 2026-03-17; a néző órája ugyanaz a nap
   const este = planView(at(2026, 3, 17, 22), () => {});
   must(este.text.includes('Tomorrow · 18 Mar') && este.text.includes('Tonight · 17 Mar'), `esti terv: ${este.text.slice(0, 120)}`);
-  must(este.head === "📋 Tomorrow's plan", `esti fejléc: ${este.head}`);
+  must(este.head === "Tomorrow's plan", `esti fejléc: ${este.head}`);
   const reggel = planView(at(2026, 3, 17, 8), d => { d.day_plan.context = 'morning'; });
   must(reggel.text.includes('Today · 17 Mar') && reggel.text.includes('Tomorrow · 18 Mar'), `reggeli terv: ${reggel.text.slice(0, 120)}`);
-  must(reggel.head === "📋 Today's plan", `reggeli fejléc: ${reggel.head}`);
+  must(reggel.head === "Today's plan", `reggeli fejléc: ${reggel.head}`);
   const honapveg = planView(at(2026, 1, 31, 22), syncAt('2026-01-31 21:30', 'evening'));
   must(honapveg.text.includes('Tomorrow · 1 Feb') && honapveg.text.includes('Tonight · 31 Jan'), `hónapvég: ${honapveg.text.slice(0, 120)}`);
 });
@@ -288,27 +292,27 @@ check('napi terv F1: esti terv éjfél után nézve → a holnapi blokk "Today",
   const v = planView(at(2026, 11, 15, 6, 30), syncAt('2026-11-14 21:30', 'evening'));
   must(v.text.includes('Today · 15 Nov') && v.text.includes('Yesterday · 14 Nov'), `a kártya: ${v.text.slice(0, 140)}`);
   must(!/Tomorrow|Tonight/.test(v.text), `hamis napszó maradt: ${v.text.slice(0, 140)}`);
-  must(v.head === "📋 Today's plan", `fejléc: ${v.head}`);
+  must(v.head === "Today's plan", `fejléc: ${v.head}`);
 });
 check('napi terv F1: reggeli (és délutáni) terv másnap reggel nézve → "Yesterday" + "Today"', () => {
   for (const ctx of ['morning', 'afternoon']) {
     const v = planView(at(2026, 11, 15, 6, 30), syncAt('2026-11-14 12:00', ctx));
     must(v.text.includes('Yesterday · 14 Nov') && v.text.includes('Today · 15 Nov'), `${ctx}: ${v.text.slice(0, 140)}`);
     must(!/Tomorrow|Tonight|Today · 14/.test(v.text), `${ctx}: hamis napszó: ${v.text.slice(0, 140)}`);
-    must(v.head === "📋 Yesterday's plan", `${ctx} fejléc: ${v.head}`);
+    must(v.head === "Yesterday's plan", `${ctx} fejléc: ${v.head}`);
   }
 });
 check('napi terv F1: hónapvégi esti terv éjfél után; régi terv → "Plan from"; előrébb járó sync → "Tomorrow"', () => {
   const hv = planView(at(2026, 12, 1, 0, 30), syncAt('2026-11-30 21:30', 'evening'));
-  must(hv.text.includes('Today · 1 Dec') && hv.text.includes('Yesterday · 30 Nov') && hv.head === "📋 Today's plan",
+  must(hv.text.includes('Today · 1 Dec') && hv.text.includes('Yesterday · 30 Nov') && hv.head === "Today's plan",
        `hónapvég: ${hv.head} / ${hv.text.slice(0, 140)}`);
   const regi = planView(at(2026, 11, 15, 9), syncAt('2026-11-10 07:00', 'morning'));
   must(regi.text.includes('Plan from 10 Nov') && regi.text.includes('Plan from 11 Nov') && !/Today|Tomorrow|Tonight|Yesterday/.test(regi.text),
        `régi terv: ${regi.text.slice(0, 140)}`);
-  must(regi.head === '📋 Plan from 10 Nov', `régi fejléc: ${regi.head}`);
+  must(regi.head === 'Plan from 10 Nov', `régi fejléc: ${regi.head}`);
   // a néző órája a sync mögött jár (pl. más időzóna): a terv napja a néző holnapja
   const elol = planView(at(2026, 11, 14, 23), syncAt('2026-11-15 07:00', 'morning'));
-  must(elol.text.includes('Tomorrow · 15 Nov') && elol.text.includes('Plan from 16 Nov') && elol.head === "📋 Tomorrow's plan",
+  must(elol.text.includes('Tomorrow · 15 Nov') && elol.text.includes('Plan from 16 Nov') && elol.head === "Tomorrow's plan",
        `előrébb járó sync: ${elol.head} / ${elol.text.slice(0, 140)}`);
 });
 check('napi terv: synced_at nélkül (vagy hibás dátummal) nincs kitalált dátum', () => {
@@ -1115,6 +1119,82 @@ check('arculat A: jel a fejlécben és a vissza-linkben, SVG-ikon a pillér-cím
   must(new Set(ids).size === ids.length, `brief: két csempe ugyanazt az ikont kapta: ${ids}`);
 });
 
+// Az A arculat (2026-12-15), 2. lépés: az index FELÜLETI jelzései (szakaszcímek, címkék, a
+// beállítás-gomb, a figyelmeztetések, az időjárás-sáv, a mérőórák, a napi terv fejléce) SVG-ikont
+// kapnak a lap rejtett készletéből (<svg class="ik" aria-hidden="true"><use href="#ik-…">), nem
+// emojit; a két adatforrás nélküli csonkról (illat, zene) és a grafikon feliratáról ikon nélkül
+// kerül le az emoji. Az őr MINDEN ágat kirajzoltat (késés, edzés-figyelmeztetés, rossz éjszaka,
+// elavult adat, eső és napsütés, reggeli és esti terv, a két csonk kitalált bemenettel, a grafikon
+// rejtett táblázata), és a teljes kiírt jelölésben nem maradhat emoji-ábra (Unicode
+// Extended_Pictographic) vagy emoji-megjelenítés (U+FE0F). A bemenet emojijait előbb lehúzza: a lap
+// SAJÁT jelölését méri, nem a külső szöveget. Tartalomként marad a ✨ az izom-lista bejegyzéseiben.
+// A rejtett készletben csak a használt ikon áll, és minden használt ikon benne van.
+// A napi terv kártyája (dayPlanBody) a következő lépésben jön: addig kimarad a mérésből.
+const emojiLe = v => JSON.parse(JSON.stringify(v).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, ''));
+function ikonAllapot(eso, napszak) {
+  const d = emojiLe(demo());
+  d.tasks = Object.assign({}, d.tasks, {overdue: {tasks: [{name: 'Renew the permit', overdue: true}], count: 1}});
+  d.training_warning = true;
+  d.late_night_penalty = true;
+  d.freshness = {garmin: '2020-01-01 07:00'};
+  d.weather = Object.assign({}, d.weather, {rain: eso, city: 'Testville'});
+  d.day_plan.context = napszak;
+  Object.assign(d.day_plan.today, {work_shifts: 2, has_gym: true, task_count: 4, lines: ['A short line for today.'],
+    tasks: [{name: 'Call the bank'}, {name: 'Send review'}, {name: 'Prep interview'}, {name: 'Water plants'}]});
+  d.day_plan.tomorrow = Object.assign({}, d.day_plan.tomorrow, {lines: ['A short line for tomorrow.']});
+  // a két adatforrás nélküli csonk (illat, zene): kitalált bemenet, csak hogy kirajzolódjon
+  d.perfume = {morning: {number: '197', reason: 'Invented reason.'}};
+  d.spotify_rides = [{title: 'Invented ride', start: '08:00', avg_bpm: 120, avg_energy: 60, avg_valence: 50, track_count: 1,
+                      tracks: [{name: 'Invented track', artist: 'Invented band', bpm: 120, energy: 60, valence: 50}]}];
+  const cfgs = [];
+  const p = page('index.html', {globals: {Chart: class { constructor(el, cfg) { cfgs.push(cfg); } destroy() {} }}});
+  p.ctx.render(d);
+  p.ctx.pfSelect('197');                                      // az illat-csonk kattintásos ága
+  const elemek = [], latott = new Set();
+  const bejar = e => { if (!e || latott.has(e)) return; latott.add(e); elemek.push(e); (e.children || []).forEach(bejar); };
+  p.all().forEach(bejar); bejar(p.body);
+  const feliratok = cfgs.flatMap(c => ((c.data || {}).datasets || []).map(ds => String(ds.label || '')));
+  return {elemek, feliratok, html: elemek.map(e => e.innerHTML).join('\n')};
+}
+check('arculat A: az index felületi jelzései SVG-ikonok, nem emojik (minden ág kirajzolva); a rejtett készletben csak a használt ikon', () => {
+  const src = read('index.html');
+  const statikus = src.replace(/<script\b[\s\S]*?<\/script>/gi, '').replace(/<style\b[\s\S]*?<\/style>/gi, '');
+  const eso = ikonAllapot(true, 'morning'), nap = ikonAllapot(false, 'evening'), mind = [eso, nap];
+  const html = mind.map(a => a.html).join('\n');
+  // előfeltétel: minden ág tényleg kirajzolódott, különben a hiány nem bizonyít semmit
+  const kell = {'késés-sáv': 'overdue task', 'edzés-figyelmeztetés': 'Training tomorrow but BB is low',
+                'rossz éjszaka': 'Last night sleep score below 65', 'elavult adat': 'Showing older data',
+                'mérőórák': 'Cognitive load', 'illat-csonk': 'Invented reason.', 'zene-csonk': 'Invented ride',
+                'napi terv': 'Call the bank', 'tennivaló': 'Renew the permit', 'város': 'Testville'};
+  for (const [mi, t] of Object.entries(kell)) must(html.includes(t), `nem rajzolódott ki: ${mi} (nem bizonyít)`);
+  must(eso.html.includes('Rain — no biking') && nap.html.includes('No rain — biking ok'), 'az eső vagy a napsütés ága nem rajzolódott ki (nem bizonyít)');
+  for (const a of mind) {
+    must(a.feliratok.some(f => f.includes('Sleep score')) && a.elemek.some(e => e.id === 'sleepChart-table'),
+         'az alvás-grafikon vagy a rejtett táblázata nem készült el (nem bizonyít)');
+    must(((a.elemek.find(e => e.id === 'query:.pf-hero') || {}).innerHTML || '').includes('sprays'), 'az illat-csonk kattintásos ága nem rajzolódott ki (nem bizonyít)');
+  }
+  // a vizsgált jelölés: a statikus rész, minden kiírt elem és a grafikon-feliratok
+  const vizsgalt = [['statikus jelölés', statikus], ...mind.flatMap(a => [
+    ...a.elemek.filter(e => e.id !== 'dayPlanBody').map(e => [`#${e.id || '(id nélkül)'}`, e.innerHTML]),
+    ['grafikon-felirat', a.feliratok.join(' | ')]])];
+  const talalat = new Set();
+  for (const [hol, h] of vizsgalt) {
+    const t = h.replace(/<div class="mstat">[^<]*<\/div>/g, m => m.replace(/✨/gu, ''));
+    for (const m of t.matchAll(/[\p{Extended_Pictographic}\u{FE0F}]/gu))
+      talalat.add(`${hol}: …${t.slice(Math.max(0, m.index - 24), m.index + 14).replace(/\s+/g, ' ')}…`);
+  }
+  must(!talalat.size, `emoji a lap saját jelölésében (${talalat.size} hely): ${[...talalat].slice(0, 14).join(' · ')}`);
+  const rossz = [...(html + statikus).matchAll(/<svg class="ik"([^>]*)>/g)].filter(m => !/\baria-hidden="true"/.test(m[1]) || !/\bfocusable="false"/.test(m[1]));
+  must(!rossz.length, `ikon aria-hidden="true" focusable="false" nélkül: ${rossz.slice(0, 3).map(m => m[0]).join(' ')}`);
+  const keszlet = new Set([...((/<svg class="ikonkeszlet"[^>]*>([\s\S]*?)<\/svg>/.exec(src) || [])[1] || '').matchAll(/<symbol id="ik-(\w+)"/g)].map(m => m[1]));
+  const hasznalt = new Set([...(html + '\n' + statikus).matchAll(/<use href="#ik-(\w+)">/g)].map(m => m[1]));
+  const hianyzik = [...hasznalt].filter(x => !keszlet.has(x)), folosleg = [...keszlet].filter(x => !hasznalt.has(x));
+  must(!hianyzik.length, `használt ikon, ami nincs a rejtett készletben: ${hianyzik}`);
+  must(!folosleg.length, `a rejtett készletben használaton kívüli ikon: ${folosleg}`);
+  must(/<div class="sec-label" id="dayPlanLabel"><span><svg class="ik" aria-hidden="true" focusable="false"><use href="#ik-lista"><\/use><\/svg><span id="dayPlanHead">/.test(html),
+       'a napi terv fejléce nem ikon + külön szöveg-elem (dayPlanHead)');
+});
+
 // Egy SVG-út befoglaló doboza [minx, miny, maxx, maxy]: a szakaszok végpontjai pontosan, a görbék
 // és az ívek 64 lépésben mintázva (az ív a középpontos alakra váltva, az SVG-szabvány F.6.5 szerint).
 function utDoboz(d) {
@@ -1399,28 +1479,30 @@ check('CSS (d) 375 px: a .ws-row rácscellája minmax(0,1fr), a gyakorlat-pirula
 // A sync mostantól null-t küld, ha a csapadék ismeretlen (rain, precip_mm) vagy a kód
 // ismeretlen (description). A sáv hiányzó esőnél is ☀️-t és zöld "No rain — biking ok"-t
 // írt; a deviceWeather pedig a böngészőben találta ki ugyanezt: (precipitation_sum||[0])[0].
+// A sáv szövege az ikonokkal: az <svg class="ik"><use href="#ik-X"> helyén "[X] " áll.
+const ikonSzoveg = h => String(h).replace(/<svg class="ik"[^>]*><use href="#ik-(\w+)"><\/use><\/svg>/g, '[$1] ').replace(/<[^>]*>/g, '');
 const wxStrip = mut => {
   const d = demo(); mut(d.weather);
   const p = page('index.html');
   p.ctx.render(d);
-  return p.el('weatherStrip').textContent.replace(/\s+/g, ' ').trim();
+  return ikonSzoveg(p.el('weatherStrip').innerHTML).replace(/\s+/g, ' ').trim();
 };
 check('időjárás: ismeretlen eső (rain: null, precip_mm: null) → nincs biciklis tanács és nincs nap/eső ikon', () => {
   for (const mut of [w => { w.rain = null; w.precip_mm = null; }, w => { delete w.rain; delete w.precip_mm; }]) {
     const t = wxStrip(mut);
     must(t.includes('12°C') && t.includes('Partly cloudy'), `a sáv nem rajzolódott ki (nem bizonyít): ${t}`);
     must(!/biking|No rain|Rain/.test(t), `tanács adat nélkül: ${t}`);
-    must(!/☀️|🌧/.test(t), `ikon adat nélkül: ${t}`);
+    must(!/\[(nap|eso)\]|☀|🌧/.test(t), `ikon adat nélkül: ${t}`);
     must(!/undefined|null|NaN/.test(t) && !/· ·|^·|·$/.test(t), `csonka sáv: ${t}`);
   }
 });
 check('időjárás őrző: ismeretlen leírás (description: null) → "—", nem kitalált címke', () => {
   const t = wxStrip(w => { w.description = null; });
-  must(/☀️ — ·\s*12°C/.test(t) && !/Cloudy|Clear|null/.test(t), `a sáv: ${t}`);
+  must(/\[nap\] — ·\s*12°C/.test(t) && !/Cloudy|Clear|null/.test(t), `a sáv: ${t}`);
 });
 check('időjárás őrző: a valódi érték marad — száraz nap, eső, valódi 0 mm, rain nélkül a precip_mm-ből', () => {
-  must(/☀️.*No rain — biking ok/.test(wxStrip(() => {})), `demó (rain: false): ${wxStrip(() => {})}`);
-  must(/🌧.*Rain — no biking/.test(wxStrip(w => { w.rain = true; w.precip_mm = 4.2; })), 'rain: true');
+  must(/\[nap\].*No rain — biking ok/.test(wxStrip(() => {})), `demó (rain: false): ${wxStrip(() => {})}`);
+  must(/\[eso\].*Rain — no biking/.test(wxStrip(w => { w.rain = true; w.precip_mm = 4.2; })), 'rain: true');
   must(/No rain — biking ok/.test(wxStrip(w => { delete w.rain; w.precip_mm = 0; })), 'rain nélkül, precip_mm: 0');
   must(/Rain — no biking/.test(wxStrip(w => { delete w.rain; w.precip_mm = 3; })), 'rain nélkül, precip_mm: 3');
   must(/UV 0\b/.test(wxStrip(w => { w.uv_index = 0; })), 'a valódi UV 0 eltűnt');
@@ -1503,8 +1585,8 @@ check('időjárás WMO: ismeretlen kódnál az élő sáv "—"-t (index) / semm
   const {p} = await liveWx('index.html', {current: {temperature_2m: 7, weather_code: 4}, daily: {precipitation_sum: [0]}});
   p.ctx.render(demo());
   await settle();
-  const t = p.el('weatherStrip').textContent.replace(/\s+/g, ' ').trim();
-  must(t.includes('7°C') && /☀️ — ·/.test(t) && !/null|undefined|Cloudy/.test(t), `index: ${t}`);
+  const t = ikonSzoveg(p.el('weatherStrip').innerHTML).replace(/\s+/g, ' ').trim();
+  must(t.includes('7°C') && /\[nap\] — ·/.test(t) && !/null|undefined|Cloudy/.test(t), `index: ${t}`);
   const b = page('brief.html').run('wxHtml')({temp: 7, description: null, city: 'Teszt'}, true).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
   must(b === '🌡 7°C · 📍 Teszt', `brief: ${b}`);
 });
@@ -1600,7 +1682,7 @@ check('nkey: egy linkben api+key+nkey — előbb a végpont, utána az írókulc
   const no = page('kamra.html', {url, confirm: false});
   must(!saved(no).api && nk(no) === null, 'nem-re is mentett valamit');
 });
-check('nkey: nyitott lapon a #nkey=… beillesztése újratölt; a ⚙ (index) az írókulcsot is törli', () => {
+check('nkey: nyitott lapon a #nkey=… beillesztése újratölt; a beállítás-gomb (index) az írókulcsot is törli', () => {
   const p = page('kamra.html', {storage: PAIRED});
   p.loc.hash = `#nkey=${NKEY}`;
   p.fire('hashchange');
