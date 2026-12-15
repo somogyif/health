@@ -1115,6 +1115,96 @@ check('arculat A: jel a fejlécben és a vissza-linkben, SVG-ikon a pillér-cím
   must(new Set(ids).size === ids.length, `brief: két csempe ugyanazt az ikont kapta: ${ids}`);
 });
 
+// Egy SVG-út befoglaló doboza [minx, miny, maxx, maxy]: a szakaszok végpontjai pontosan, a görbék
+// és az ívek 64 lépésben mintázva (az ív a középpontos alakra váltva, az SVG-szabvány F.6.5 szerint).
+function utDoboz(d) {
+  let i = 0, x = 0, y = 0, sx = 0, sy = 0, cmd = '', lc = null;
+  const B = [Infinity, Infinity, -Infinity, -Infinity];
+  const add = (px, py) => { B[0] = Math.min(B[0], px); B[1] = Math.min(B[1], py); B[2] = Math.max(B[2], px); B[3] = Math.max(B[3], py); };
+  const ws = () => { while (i < d.length && /[\s,]/.test(d[i])) i++; };
+  const num = () => {
+    ws(); const m = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(d.slice(i));
+    if (!m) throw new Error(`szám kellene itt: "${d.slice(i, i + 12)}"`);
+    i += m[0].length; return parseFloat(m[0]);
+  };
+  const flag = () => { ws(); const c = d[i++]; if (c !== '0' && c !== '1') throw new Error(`ív-jelző kellene: "${d.slice(i - 1, i + 11)}"`); return c === '1'; };
+  const N = 64, minta = f => { for (let k = 1; k <= N; k++) add(...f(k / N)); };
+  const bez3 = (a, b, c, e, t) => (1 - t) ** 3 * a + 3 * t * (1 - t) ** 2 * b + 3 * t * t * (1 - t) * c + t ** 3 * e;
+  const bez2 = (a, b, c, t) => (1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c;
+  function iv(x1, y1, rx, ry, fok, nagyIv, sweep, x2, y2) {
+    if (!rx || !ry) { add(x2, y2); return; }
+    const phi = fok * Math.PI / 180, co = Math.cos(phi), si = Math.sin(phi);
+    const dx = (x1 - x2) / 2, dy = (y1 - y2) / 2, xp = co * dx + si * dy, yp = -si * dx + co * dy;
+    rx = Math.abs(rx); ry = Math.abs(ry);
+    const lam = xp * xp / (rx * rx) + yp * yp / (ry * ry);
+    if (lam > 1) { rx *= Math.sqrt(lam); ry *= Math.sqrt(lam); }
+    let k = Math.sqrt(Math.max(0, (rx * rx * ry * ry - rx * rx * yp * yp - ry * ry * xp * xp) / (rx * rx * yp * yp + ry * ry * xp * xp)));
+    if (nagyIv === sweep) k = -k;
+    const cxp = k * rx * yp / ry, cyp = -k * ry * xp / rx;
+    const cx = co * cxp - si * cyp + (x1 + x2) / 2, cy = si * cxp + co * cyp + (y1 + y2) / 2;
+    const szog = (ux, uy, vx, vy) => Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+    const t1 = szog(1, 0, (xp - cxp) / rx, (yp - cyp) / ry);
+    let dt = szog((xp - cxp) / rx, (yp - cyp) / ry, (-xp - cxp) / rx, (-yp - cyp) / ry);
+    if (!sweep && dt > 0) dt -= 2 * Math.PI; else if (sweep && dt < 0) dt += 2 * Math.PI;
+    minta(t => { const a = t1 + dt * t, ex = rx * Math.cos(a), ey = ry * Math.sin(a); return [co * ex - si * ey + cx, si * ex + co * ey + cy]; });
+  }
+  while (true) {
+    ws(); if (i >= d.length) break;
+    if (/[a-zA-Z]/.test(d[i])) cmd = d[i++];
+    else if (!cmd) throw new Error(`parancs nélküli szám: "${d.slice(i, i + 12)}"`);
+    const rel = cmd === cmd.toLowerCase(), C = cmd.toUpperCase(), ox = rel ? x : 0, oy = rel ? y : 0;
+    if (C === 'Z') { x = sx; y = sy; lc = null; continue; }
+    if (C === 'M') { x = ox + num(); y = oy + num(); sx = x; sy = y; add(x, y); cmd = rel ? 'l' : 'L'; lc = null; continue; }
+    if (C === 'L') { x = ox + num(); y = oy + num(); add(x, y); lc = null; continue; }
+    if (C === 'H') { x = ox + num(); add(x, y); lc = null; continue; }
+    if (C === 'V') { y = oy + num(); add(x, y); lc = null; continue; }
+    if (C === 'C' || C === 'S') {
+      let x1, y1;
+      if (C === 'C') { x1 = ox + num(); y1 = oy + num(); } else [x1, y1] = lc && lc.k === 'C' ? [2 * x - lc.x, 2 * y - lc.y] : [x, y];
+      const x2 = ox + num(), y2 = oy + num(), x3 = ox + num(), y3 = oy + num(), x0 = x, y0 = y;
+      minta(t => [bez3(x0, x1, x2, x3, t), bez3(y0, y1, y2, y3, t)]);
+      x = x3; y = y3; lc = {k: 'C', x: x2, y: y2}; continue;
+    }
+    if (C === 'Q' || C === 'T') {
+      let x1, y1;
+      if (C === 'Q') { x1 = ox + num(); y1 = oy + num(); } else [x1, y1] = lc && lc.k === 'Q' ? [2 * x - lc.x, 2 * y - lc.y] : [x, y];
+      const x2 = ox + num(), y2 = oy + num(), x0 = x, y0 = y;
+      minta(t => [bez2(x0, x1, x2, t), bez2(y0, y1, y2, t)]);
+      x = x2; y = y2; lc = {k: 'Q', x: x1, y: y1}; continue;
+    }
+    if (C === 'A') {
+      const rx = num(), ry = num(), rot = num(), fa = flag(), fs = flag(), x2 = ox + num(), y2 = oy + num();
+      iv(x, y, rx, ry, rot, fa, fs, x2, y2); x = x2; y = y2; lc = null; continue;
+    }
+    throw new Error(`ismeretlen út-parancs: ${cmd}`);
+  }
+  return B;
+}
+
+// Az A arculat (2026-12-15): az arculat/ minden fájlja az epit.js kimenete, betűre (a generátor az
+// egyetlen forrás: kézzel javított vagy újra nem generált fájl piros). Az ikonkészlet minden ikonja a
+// 24-es rácson marad, a vonal felével (0,875) együtt: ami kilóg, azt a böngésző levágja. A név egyedi.
+check('arculat A: az arculat/ fájljai az epit.js kimenetei, és minden ikon a 24-es rácson marad (a vonallal együtt)', () => {
+  const E = require(path.join(ROOT, 'arculat/epit.js'));
+  const fajl = E.fajlok();
+  must(fajl.length >= 10 && fajl.some(([rel]) => rel === 'a-finom/ikonok.svg'), `a generátor kimenete nem olvasható (nem bizonyít): ${fajl.map(f => f[0])}`);
+  const elter = fajl.filter(([rel, tart]) => !fs.existsSync(path.join(ROOT, 'arculat', rel)) || read(`arculat/${rel}`) !== tart).map(([rel]) => rel);
+  must(!elter.length, `nem az epit.js kimenete (futtasd: node arculat/epit.js): ${elter.join(', ')}`);
+  const st = E.IRANYOK.find(d => d.mappa === 'a-finom').ikon, F = st.w / 2;
+  must(st.w === 1.75 && st.cap === 'round' && st.join === 'round', `az ikon-vonal nem 1,75-ös, kerek: ${JSON.stringify(st)}`);
+  must(E.IKONOK.length >= 13, `kevés ikon (nem bizonyít): ${E.IKONOK.length}`);
+  const nevek = new Set(), kilog = [];
+  for (const ik of E.IKONOK) {
+    must(/^[a-z0-9]+$/.test(ik.id) && !nevek.has(ik.id), `rossz vagy ismétlődő ikonnév: ${ik.id}`);
+    nevek.add(ik.id);
+    must(Array.isArray(ik.vonal) && ik.vonal.length && ik.nev, `hiányos ikon: ${ik.id}`);
+    const b = ik.vonal.map(utDoboz).reduce((a, c) => [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[2], c[2]), Math.max(a[3], c[3])]);
+    if (!(b.every(Number.isFinite) && b[0] - F >= 0 && b[1] - F >= 0 && b[2] + F <= 24 && b[3] + F <= 24))
+      kilog.push(`${ik.id} (x ${b[0].toFixed(2)}–${b[2].toFixed(2)}, y ${b[1].toFixed(2)}–${b[3].toFixed(2)})`);
+  }
+  must(!kilog.length, `kilóg a 24-es rácsból a vonallal együtt: ${kilog.join(' · ')}`);
+});
+
 // Az A arculat (2026-12-15): app-ikonok és favicon. A PNG-k az arculat/a-finom/app-ikon.svg 1024 px-es
 // rajzolásából készültek, RGB, alfa nélkül (iOS-en az átlátszó rész fekete lenne), metaadat nélkül.
 // A korábbi apple-touch-icon.png adatfolyama csonka volt: a teljes zlib-kibontás ezt is elkapja.

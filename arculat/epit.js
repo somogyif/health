@@ -44,6 +44,31 @@ const IKONOK = [
   { id: 'merleg', nev: 'Mérleg', vonal: ['M6.5 3.5h11a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3v-11a3 3 0 0 1 3-3Z', 'M8.5 10a5 5 0 0 1 7 0', 'M12 11.5l1.8-2.8'] },
   { id: 'teendo', nev: 'Teendő', vonal: ['M3.5 7.5l2 2 3.5-3.5', 'M3.5 16l2 2 3.5-3.5', 'M12.5 8h8', 'M12.5 16.5h8'] },
   { id: 'naptar', nev: 'Naptár', vonal: ['M6 5h12a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5v-11A2.5 2.5 0 0 1 6 5Z', 'M3.5 10h17', 'M8 3v4', 'M16 3v4'] },
+  // Az index felületi ikonjai az emojik helyén (2026-12-15): szakaszcímek, címkék, gomb, napi terv, figyelmeztetés.
+  { id: 'beallitas', nev: 'Beállítás', vonal: ['M10.17 6.02L10.48 3.38A8.75 8.75 0 0 1 13.52 3.38L13.83 6.02A6.25 6.25 0 0 1 16.26 7.43L18.7 6.38A8.75 8.75 0 0 1 20.22 9.01L18.09 10.59A6.25 6.25 0 0 1 18.09 13.41L20.22 14.99A8.75 8.75 0 0 1 18.7 17.62L16.26 16.57A6.25 6.25 0 0 1 13.83 17.98L13.52 20.62A8.75 8.75 0 0 1 10.48 20.62L10.17 17.98A6.25 6.25 0 0 1 7.74 16.57L5.3 17.62A8.75 8.75 0 0 1 3.78 14.99L5.91 13.41A6.25 6.25 0 0 1 5.91 10.59L3.78 9.01A8.75 8.75 0 0 1 5.3 6.38L7.74 7.43A6.25 6.25 0 0 1 10.17 6.02Z', 'M14.75 12a2.75 2.75 0 1 1-5.5 0 2.75 2.75 0 0 1 5.5 0Z'] },
+  { id: 'figyelem', nev: 'Figyelem', vonal: ['M11.03 5.25Q12 3.5 12.97 5.25L19.78 17.5Q20.75 19.25 18.75 19.25L5.25 19.25Q3.25 19.25 4.22 17.5Z', 'M12 9.25v4.25', 'M12 16.5h.01'] },
+  { id: 'agy', nev: 'Agy', vonal: ['M12 5.25C11 3.7 8.6 3.6 7.6 5.45 5.5 5.5 4.1 7.4 4.75 9.4 3.3 10.6 3.3 13.15 4.95 14.3 4.55 16.8 6.5 18.75 8.75 18.2 9.6 19.75 11.25 20 12 19', 'M12 5.25C13 3.7 15.4 3.6 16.4 5.45 18.5 5.5 19.9 7.4 19.25 9.4 20.7 10.6 20.7 13.15 19.05 14.3 19.45 16.8 17.5 18.75 15.25 18.2 14.4 19.75 12.75 20 12 19', 'M12 5.25V19', 'M4.75 9.4c1.1.75 2.6.75 3.75 0', 'M19.25 9.4c-1.1.75-2.6.75-3.75 0'] },
+  { id: 'ido', nev: 'Idő', vonal: ['M19.25 13.5a7.25 7.25 0 1 1-14.5 0 7.25 7.25 0 0 1 14.5 0Z', 'M10 3h4', 'M12 3v3', 'M12 13.5l2.75-2.75'] },
+  { id: 'oszlop', nev: 'Oszlop', vonal: ['M3.5 20.5h17', 'M7 17v-4', 'M12 17v-7.5', 'M17 17v-11'] },
+  { id: 'lepes', nev: 'Lépés', vonal: ['M8.25 6.75a2.75 4.5 0 1 1 0 9 2.75 4.5 0 1 1 0-9Z', 'M6.25 18.5a2 2 0 0 0 4 0', 'M15.75 3.25a2.75 4.5 0 1 1 0 9 2.75 4.5 0 1 1 0-9Z', 'M13.75 15a2 2 0 0 0 4 0'] },
+  { id: 'lang', nev: 'Láng', vonal: ['M12 21C8.41 21 5.5 18.31 5.5 15 5.5 10.75 9.5 8.5 10.5 3c2.25 1.75 3.5 4 3.75 6.5 1.15-.75 2-1.6 2.25-2.75 1.4 1.85 2 4.85 2 8.25 0 3.31-2.91 6-6.5 6Z', 'M9.75 16.25c0 1.4 1 2.25 2.25 2.25s2.25-.85 2.25-2.25c0-1.25-.9-2.25-2.25-3.75-1.35 1.5-2.25 2.5-2.25 3.75Z'] },
+  { id: 'lista', nev: 'Lista', vonal: ['M8.5 5H7a2.5 2.5 0 0 0-2.5 2.5v11A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5v-11A2.5 2.5 0 0 0 17 5h-1.5', 'M9.5 3h5a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z', 'M8.5 12h7', 'M8.5 16h4.5'] },
+  { id: 'vedelem', nev: 'Védelem', vonal: ['M12 3.5c2.3 1.4 4.6 2.2 7.25 2.5v5.25c0 4.6-3.1 7.9-7.25 9.25-4.15-1.35-7.25-4.65-7.25-9.25V6c2.65-.3 4.95-1.1 7.25-2.5Z'] },
+  { id: 'otlet', nev: 'Ötlet', vonal: ['M9 17.5c0-2.25-3-3.75-3-7.75a6 6 0 0 1 12 0c0 4-3 5.5-3 7.75', 'M9 17.5h6', 'M10 20.5h4'] },
+  { id: 'eso', nev: 'Eső', vonal: ['M7.75 14.5A3.25 3.25 0 1 1 7.92 8A4.75 4.75 0 0 1 17.08 8A3.25 3.25 0 0 1 17 14.5Z', 'M8.5 17.5l-1 2.5', 'M12.5 17.5l-1 2.5', 'M16.5 17.5l-1 2.5'] },
+  { id: 'nap', nev: 'Nap', vonal: ['M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z', 'M12 5.5L12 3.5', 'M16.6 7.4L18.01 5.99', 'M18.5 12L20.5 12', 'M16.6 16.6L18.01 18.01', 'M12 18.5L12 20.5', 'M7.4 16.6L5.99 18.01', 'M5.5 12L3.5 12', 'M7.4 7.4L5.99 5.99'] },
+  { id: 'hely', nev: 'Hely', vonal: ['M12 21s-6.25-5.5-6.25-10.75a6.25 6.25 0 0 1 12.5 0C18.25 15.5 12 21 12 21Z', 'M14.25 10.25a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z'] },
+  { id: 'villam', nev: 'Villám', vonal: ['M13 3 5.5 13.5h6.25L11 21l7.5-10.5h-6.25L13 3Z'] },
+  { id: 'izom', nev: 'Izom', vonal: ['M7 3.5h1.75A2.25 2.25 0 0 1 11 5.75 2.25 2.25 0 0 1 8.75 8H8.5c-.25 2 .25 3.75 1.75 5A5.25 5.25 0 0 1 20.5 14.5V20.5H7.25A3.75 3.75 0 0 1 3.5 16.75V7A3.5 3.5 0 0 1 7 3.5Z', 'M13 17.5c1-1.25 2.75-1.75 4.25-1'] },
+  { id: 'dns', nev: 'DNS', vonal: ['M7.5 3.5c0 4.25 9 4.25 9 8.5s-9 4.25-9 8.5', 'M16.5 3.5c0 4.25-9 4.25-9 8.5s9 4.25 9 8.5', 'M9.54 5H14.46', 'M9.1 12H14.9', 'M9.54 19H14.46'] },
+  { id: 'nagyito', nev: 'Nagyító', vonal: ['M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z', 'M15.25 15.25 20 20'] },
+  { id: 'cel', nev: 'Cél', vonal: ['M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0Z', 'M16.25 12a4.25 4.25 0 1 1-8.5 0 4.25 4.25 0 0 1 8.5 0Z', 'M12 12h.01'] },
+  { id: 'trend', nev: 'Trend', vonal: ['M3.5 3.5v17h17', 'M7.5 15.5l3.5-4 3 2.5 5.5-6.5'] },
+  { id: 'kave', nev: 'Kávé', vonal: ['M4.5 10.5h11v5a4.5 4.5 0 0 1-4.5 4.5H9a4.5 4.5 0 0 1-4.5-4.5Z', 'M15.5 12h1a2.5 2.5 0 0 1 0 5h-1', 'M8.5 4.5v3', 'M11.5 4.5v3'] },
+  { id: 'telefon', nev: 'Telefon', vonal: ['M6.5 3.5h2.75l1.5 4.25-2 1.25a10.5 10.5 0 0 0 6.25 6.25l1.25-2 4.25 1.5v2.75a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2Z'] },
+  { id: 'level', nev: 'Levél', vonal: ['M6 5.5h12a2.5 2.5 0 0 1 2.5 2.5v8a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 16V8A2.5 2.5 0 0 1 6 5.5Z', 'M4.25 7.5 12 13l7.75-5.5'] },
+  { id: 'taska', nev: 'Táska', vonal: ['M6 7.5h12a2.5 2.5 0 0 1 2.5 2.5v8a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 18v-8A2.5 2.5 0 0 1 6 7.5Z', 'M9 7.5V5.75A1.75 1.75 0 0 1 10.75 4h2.5A1.75 1.75 0 0 1 15 5.75V7.5', 'M3.5 13h17'] },
+  { id: 'pipa', nev: 'Pipa', vonal: ['M4.5 12.5l4.75 4.75L19.5 7'] },
 ];
 
 // ── Segédek ─────────────────────────────────────────────────────────────────────
@@ -638,15 +663,12 @@ ${TABLA_CSS}
 `;
 }
 
-function main() {
-  const gyoker = __dirname;
-  const irt = [];
-  const ir = (rel, tartalom) => {
-    const p = path.join(gyoker, rel);
-    fs.mkdirSync(path.dirname(p), { recursive: true });
-    const regi = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null;
-    if (regi !== tartalom) { fs.writeFileSync(p, tartalom); irt.push(rel); }
-  };
+// Az arculat/ minden generált fájlja: [útvonal az arculat/ mappán belül, tartalom]. Tiszta függvény,
+// nem ír semmit; a tests/page_checks.js ezzel veti össze a fájlokat (kézzel javított vagy újra nem
+// generált fájl → piros).
+function fajlok() {
+  const ki = [];
+  const ir = (rel, tartalom) => ki.push([rel, tartalom]);
   for (const d of IRANYOK) {
     const vil = Object.fromEntries(tokenek(d, 'vilagos')), sot = Object.fromEntries(tokenek(d, 'sotet'));
     ir(`${d.mappa}/tokens.css`, tokensCss(d));
@@ -660,9 +682,20 @@ function main() {
     ir(`${d.mappa}/index.html`, iranyLap(d));
   }
   ir('index.html', attekintoLap());
+  return ki;
+}
+
+function main() {
+  const irt = [];
+  for (const [rel, tartalom] of fajlok()) {
+    const p = path.join(__dirname, rel);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    const regi = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null;
+    if (regi !== tartalom) { fs.writeFileSync(p, tartalom); irt.push(rel); }
+  }
   console.log(irt.length ? `megírva (${irt.length}):\n  ${irt.join('\n  ')}` : 'nincs változás');
 }
 
-module.exports = { IRANYOK, MINTA, IKONOK, X, tokenek, arany, gfHref, TABLA_CSS, RENDSZER, lapArculat, lapMintak, utmutato, kartyaReggel, kamra375, widget, ertesites };
+module.exports = { IRANYOK, MINTA, IKONOK, fajlok, X, tokenek, arany, gfHref, TABLA_CSS, RENDSZER, lapArculat, lapMintak, utmutato, kartyaReggel, kamra375, widget, ertesites };
 
 if (require.main === module) main();
