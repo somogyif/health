@@ -211,6 +211,9 @@ body{background:var(--bg);color:var(--text);font-family:var(--f);font-size:15px;
 .pillar{background:var(--s1);border:1px solid var(--border);box-shadow:var(--shadow);border-radius:var(--r);padding:1rem;cursor:pointer;transition:border-color .15s}
 .pillar:hover{border-color:var(--border2)}
 .pillar-label{font-family:var(--m);font-size:10px;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin-bottom:.75rem}
+/* Arculat A (2026-12-15): ikon a címke színében (currentColor), és a jel a név előtt. */
+.ik{width:13px;height:13px;vertical-align:-2px;margin-right:6px}
+.jel{width:1.6em;height:1em;vertical-align:-.14em;margin-right:.45em}
 .pillar-value{font-size:28px;font-family:var(--m);font-weight:500;letter-spacing:-.02em;line-height:1;margin-bottom:4px}
 .pillar-sub{font-size:12px;color:var(--text2);margin-bottom:.75rem}
 .pillar-coaching{font-size:12px;color:var(--text);opacity:0.75;font-style:italic;line-height:1.5;padding-top:.75rem;border-top:.5px solid var(--border)}
@@ -392,13 +395,19 @@ hr{border:none;border-top:.5px solid var(--border);margin:1.25rem 0}
 </style>
 </head>
 <body>
+<svg class="ikonkeszlet" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<!-- Arculat A ikonok; forrás: arculat/a-finom/ikonok.svg (node arculat/epit.js). -->
+<symbol id="ik-alvas" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 13.31A8.5 8.5 0 1 1 10.69 3.6 7 7 0 0 0 20.4 13.31Z"></path></g></symbol>
+<symbol id="ik-akku" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h13a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"></path><path d="M22 10.5v3"></path><path d="M6.5 10.5v3"></path><path d="M10 10.5v3"></path><path d="M13.5 10.5v3"></path></g></symbol>
+<symbol id="ik-pulzus" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.2s-7.7-4.7-7.7-10.4A4.4 4.4 0 0 1 12 7.1a4.4 4.4 0 0 1 7.7 2.7c0 5.7-7.7 10.4-7.7 10.4Z"></path></g></symbol>
+</svg>
 
 <div id="pairNote" class="pair-note" role="status" hidden></div>
 
 <!-- SETUP -->
 <div id="setup">
   <div class="sc">
-    <h2>Health <span>Centre</span></h2>
+    <h2><svg class="jel" viewBox="0 4.5 24 15" aria-hidden="true" focusable="false"><polyline points="1.8,13.9 5,13.9 6.8,10.7 9.2,17.5 11.6,6.5 13.8,16.1 15.2,13.9 16,13.9" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--teal)"></polyline><circle cx="18.6" cy="13.9" r="1.9" style="fill:var(--text)"></circle><path d="M20.55 10.52A3.9 3.9 0 0 1 20.55 17.28" fill="none" stroke-width="1.8" stroke-linecap="round" style="stroke:var(--teal)"></path></svg>Health <span>Centre</span></h2>
     <p>This dashboard reads from a private endpoint. Open it once with your
        setup link to connect this browser:<br>
        <code style="font-family:var(--m);font-size:11px">…/health/#api=&lt;endpoint&gt;&amp;key=&lt;read key&gt;</code></p>
@@ -411,7 +420,7 @@ hr{border:none;border-top:.5px solid var(--border);margin:1.25rem 0}
 <!-- APP -->
 <div id="app">
   <header class="topnav">
-    <h1 class="logo" style="margin:0">Health <span>Centre</span></h1>
+    <h1 class="logo" style="margin:0"><svg class="jel" viewBox="0 4.5 24 15" aria-hidden="true" focusable="false"><polyline points="1.8,13.9 5,13.9 6.8,10.7 9.2,17.5 11.6,6.5 13.8,16.1 15.2,13.9 16,13.9" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--teal)"></polyline><circle cx="18.6" cy="13.9" r="1.9" style="fill:var(--text)"></circle><path d="M20.55 10.52A3.9 3.9 0 0 1 20.55 17.28" fill="none" stroke-width="1.8" stroke-linecap="round" style="stroke:var(--teal)"></path></svg>Health <span>Centre</span></h1>
     <div class="nav-right">
       <div class="sync-info">
         <div class="live-dot"></div>
@@ -1093,19 +1102,19 @@ function render(d){
 
     <div class="pillars">
       <div class="pillar">
-        <div class="pillar-label">😴 Sleep</div>
+        <div class="pillar-label"><svg class="ik" aria-hidden="true" focusable="false"><use href="#ik-alvas"></use></svg>Sleep</div>
         <div class="pillar-value" style="color:${(g.sleep_hours||0)>=7.5?'var(--teal)':'var(--amber)'}">${g.sleep_missing?'—':fmt(g.sleep_hours,'h')}</div>
         <div class="pillar-sub">${g.sleep_missing?'watch not worn':'watch worn to bed ✓'}</div>
         <div class="pillar-coaching">${g.sleep_missing?'No sleep data — the watch was not worn last night.':sleepCoaching(g.sleep_hours,g.readiness_sleep_score)}</div>
       </div>
       <div class="pillar">
-        <div class="pillar-label">🔋 Body battery</div>
+        <div class="pillar-label"><svg class="ik" aria-hidden="true" focusable="false"><use href="#ik-akku"></use></svg>Body battery</div>
         <div class="pillar-value" style="color:${(g.bb_current||0)>=50?'var(--teal)':'var(--amber)'}">${fmt(g.bb_current)}</div>
         <div class="pillar-sub">charged ${fmt(g.bb_charged)} · −${fmt(g.bb_drained)} drained</div>
         <div class="pillar-coaching">${g.bb_current==null?'No body-battery reading from your watch yet.':(g.bb_current>=60?'Good energy reserves for the day ahead.':(g.bb_current>=35?'Moderate energy. Avoid stacking stress today.':'Low battery. Rest and recovery are the priority.'))}</div>
       </div>
       <div class="pillar">
-        <div class="pillar-label">❤️ Resting HR</div>
+        <div class="pillar-label"><svg class="ik" aria-hidden="true" focusable="false"><use href="#ik-pulzus"></use></svg>Resting HR</div>
         <div class="pillar-value" style="color:var(--text)">${fmt(g.resting_hr,' bpm')}</div>
         <div class="pillar-sub">7-day avg · HRV ${fmt(g.hrv_weekly,' ms')}</div>
         <div class="pillar-coaching">${hrCoaching(g.resting_hr,g.rhr_avg)}</div>

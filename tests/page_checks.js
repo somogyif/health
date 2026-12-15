@@ -1061,6 +1061,47 @@ check('arculat: a brief gyűrűje és csempéi a témából kapják a színt (va
   must(!/stroke="#|#34c99a|#e8993a|#e05252|#5b9cf6|#7a7874|#313130/i.test(html), `beégetett szín a briefben: ${(html.match(/stroke="#[^"]*"|#34c99a|#e8993a|#e05252|#5b9cf6|#7a7874|#313130/i) || [])[0]}`);
 });
 
+// Az A arculat (2026-12-15): a jel a fejlécben (index) és a kamra vissza-linkjében; a pillér-címkék
+// (index) és a brief csempéi SVG-ikont kapnak emoji helyett. Az ikonok a lapban vannak (nincs új
+// külső forrás), és betűre egyeznek az arculat/a-finom forrásával (node arculat/epit.js).
+check('arculat A: jel a fejlécben és a vissza-linkben, SVG-ikon a pillér-címkéken és a brief csempéin (nem emoji), a forrással egyezően', async () => {
+  const szimb = Object.fromEntries([...read('arculat/a-finom/ikonok.svg').matchAll(/<symbol id="(\w+)" viewBox="0 0 24 24">([\s\S]*?)<\/symbol>/g)].map(m => [m[1], m[2]]));
+  must(Object.keys(szimb).length >= 13, `az ikonkészlet nem olvasható (nem bizonyít): ${Object.keys(szimb).length} ikon`);
+  const jel = read('arculat/a-finom/jel.svg');
+  const pont = (/<polyline points="([^"]+)"/.exec(jel) || [])[1], iv = (/<path d="(M[^"]+)"/.exec(jel) || [])[1];
+  must(pont && iv, 'az arculat jel.svg-je nem olvasható (nem bizonyít)');
+  const EMOJI = /[\u{1F300}-\u{1FAFF}☀-➿]/u;
+  for (const [file, hol] of [['index.html', /<h1 class="logo"[^>]*>([\s\S]*?)<\/h1>/], ['kamra.html', /<a class="back" id="homeLink"[^>]*>([\s\S]*?)<\/a>/]]) {
+    const m = hol.exec(read(file));
+    must(m, `${file}: nincs meg a fejléc vagy a vissza-link (nem bizonyít)`);
+    must(m[1].includes(`points="${pont}"`) && m[1].includes(`d="${iv}"`), `${file}: a jel nem az arculat jel.svg-je: ${m[1].slice(0, 120)}`);
+    must(/style="stroke:var\(--teal\)"/.test(m[1]) && /style="fill:var\(--text\)"/.test(m[1]), `${file}: a jel színe nem a témából jön`);
+  }
+  const keszlet = html => {
+    const lap = [...html.matchAll(/<symbol id="ik-(\w+)" viewBox="0 0 24 24">([\s\S]*?)<\/symbol>/g)];
+    for (const [, id, tart] of lap) must(szimb[id] === tart, `az ik-${id} eltér az arculat/a-finom/ikonok.svg-től`);
+    return new Set(lap.map(m => m[1]));
+  };
+  const ix = read('index.html'), ixKeszlet = keszlet(ix);
+  const cimkek = [...ix.matchAll(/<div class="pillar-label">([\s\S]*?)<\/div>/g)].map(m => m[1]);
+  must(cimkek.length === 3, `index: ${cimkek.length} pillér-címke (3 kell; nem bizonyít)`);
+  for (const c of cimkek) {
+    const id = (/^<svg class="ik"[^>]*><use href="#ik-(\w+)"><\/use><\/svg>[^<]+$/.exec(c) || [])[1];
+    must(id && ixKeszlet.has(id), `index pillér-címke: nincs ikon, vagy nincs meg a célja: ${c.slice(0, 120)}`);
+    must(!EMOJI.test(c), `index pillér-címke emojit tartalmaz: ${c}`);
+  }
+  const brief = read('brief.html'), brKeszlet = keszlet(brief);
+  const {html} = await briefAt(at(2026, 3, 17, 8));
+  const csempek = [...html.matchAll(/<div class="tile"><div class="lbl">([\s\S]*?)<\/div>/g)].map(m => m[1]);
+  must(csempek.length === 4, `brief: ${csempek.length} csempe (4 kell; nem bizonyít)`);
+  const ids = csempek.map(c => (/^<svg class="ik"[^>]*><use href="#ik-(\w+)"><\/use><\/svg>[^<]+$/.exec(c) || [])[1]);
+  for (const [i, c] of csempek.entries()) {
+    must(ids[i] && brKeszlet.has(ids[i]), `brief csempe: nincs ikon, vagy nincs meg a célja: ${c.slice(0, 120)}`);
+    must(!EMOJI.test(c), `brief csempe emojit tartalmaz: ${c}`);
+  }
+  must(new Set(ids).size === ids.length, `brief: két csempe ugyanazt az ikont kapta: ${ids}`);
+});
+
 // ── Arculat: tipográfia, kártyák, mozgás (Grok „Refined Warm Data" részletei, 2026-11-17) ──
 // Plus Jakarta minden szövegre, DM Mono csak a számokra és a kis nagybetűs címkékre; a vékony
 // (300) súly nincs betöltve; kártya: 1 px keret + árnyék; csökkentett mozgásnál nincs animáció.

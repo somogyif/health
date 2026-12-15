@@ -75,6 +75,7 @@
        line-height:1.5;-webkit-font-smoothing:antialiased;padding:2rem 1.25rem 3rem}
   .wrap{max-width:640px;margin:0 auto}
   .lbl{font-family:var(--m);font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase}
+  .ik{width:12px;height:12px;vertical-align:-2px;margin-right:6px} /* Arculat A: ikon a címke színében */
 
   /* Header */
   header{margin-bottom:2rem}
@@ -147,6 +148,13 @@
 </style>
 </head>
 <body>
+<svg class="ikonkeszlet" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<!-- Arculat A ikonok; forrás: arculat/a-finom/ikonok.svg (node arculat/epit.js). -->
+<symbol id="ik-akku" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h13a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"></path><path d="M22 10.5v3"></path><path d="M6.5 10.5v3"></path><path d="M10 10.5v3"></path><path d="M13.5 10.5v3"></path></g></symbol>
+<symbol id="ik-alvas" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 13.31A8.5 8.5 0 1 1 10.69 3.6 7 7 0 0 0 20.4 13.31Z"></path></g></symbol>
+<symbol id="ik-hrv" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 13.7h4.3l2.4-2.9 3.2 6.1 3.2-9.85 2.95 8.65 1.9-2h1.05"></path></g></symbol>
+<symbol id="ik-pulzus" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.2s-7.7-4.7-7.7-10.4A4.4 4.4 0 0 1 12 7.1a4.4 4.4 0 0 1 7.7 2.7c0 5.7-7.7 10.4-7.7 10.4Z"></path></g></symbol>
+</svg>
 <div id="pairNote" class="pair-note" role="status" hidden></div>
 <div class="wrap" id="root">
   <p class="lbl" id="loading">Loading brief…</p>
@@ -247,12 +255,12 @@ function render(d){
 
   // stat tiles
   const tiles = [
-    {l:'🔋 Body Battery', v:g.bb_current??'—', s:g.bb_charged!=null?`+${g.bb_charged} charged`:'energy', c:band(g.bb_current,60,40)},
-    {l:'😴 Sleep', v:g.sleep_hours!=null?g.sleep_hours+'h':'—', s:g.sleep_score!=null?`score ${g.sleep_score}`:'last night', c:band(g.sleep_hours,7.5,6.5)},
-    {l:'💓 HRV', v:g.hrv_last_night??'—', s:g.hrv_status||'last night', c:(g.hrv_status||'').toLowerCase()==='balanced'?C.teal:C.amber},
-    {l:'❤️ Resting HR', v:g.resting_hr??'—', s:'bpm', c:band(g.resting_hr==null?null:(70-g.resting_hr),10,0)},
+    {i:'akku', l:'Body Battery', v:g.bb_current??'—', s:g.bb_charged!=null?`+${g.bb_charged} charged`:'energy', c:band(g.bb_current,60,40)},
+    {i:'alvas', l:'Sleep', v:g.sleep_hours!=null?g.sleep_hours+'h':'—', s:g.sleep_score!=null?`score ${g.sleep_score}`:'last night', c:band(g.sleep_hours,7.5,6.5)},
+    {i:'hrv', l:'HRV', v:g.hrv_last_night??'—', s:g.hrv_status||'last night', c:(g.hrv_status||'').toLowerCase()==='balanced'?C.teal:C.amber},
+    {i:'pulzus', l:'Resting HR', v:g.resting_hr??'—', s:'bpm', c:band(g.resting_hr==null?null:(70-g.resting_hr),10,0)},
   ];
-  const tilesHTML = tiles.map(t=>`<div class="tile"><div class="lbl">${t.l}</div>
+  const tilesHTML = tiles.map(t=>`<div class="tile"><div class="lbl"><svg class="ik" aria-hidden="true" focusable="false"><use href="#ik-${t.i}"></use></svg>${t.l}</div>
     <div class="v" style="color:${t.c}">${t.v}</div><div class="s">${t.s}</div></div>`).join('');
 
   // focus lines

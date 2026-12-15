@@ -83,6 +83,8 @@ body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15
 header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:1rem}
 header h1{font-size:22px;font-weight:600;letter-spacing:-.3px}
 header h1 span{color:var(--teal)}
+/* Arculat A (2026-12-15): a jel a vissza-linkben. */
+.jel{width:1.6em;height:1em;vertical-align:-.14em;margin-right:.4em}
 a.back{font-family:var(--m);font-size:11px;color:var(--text2);text-decoration:none;border:.5px solid var(--border2);
        border-radius:20px;padding:6px 12px;white-space:nowrap}
 .lbl{font-family:var(--m);font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase}
@@ -175,7 +177,7 @@ input,select{font-family:var(--m);font-size:16px;min-width:0;width:100%;min-heig
 <div class="wrap">
   <header>
     <h1>Kam<span>ra</span></h1>
-    <a class="back" id="homeLink" href="./">← Health Centre</a>
+    <a class="back" id="homeLink" href="./">← <svg class="jel" viewBox="0 4.5 24 15" aria-hidden="true" focusable="false"><polyline points="1.8,13.9 5,13.9 6.8,10.7 9.2,17.5 11.6,6.5 13.8,16.1 15.2,13.9 16,13.9" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--teal)"></polyline><circle cx="18.6" cy="13.9" r="1.9" style="fill:var(--text)"></circle><path d="M20.55 10.52A3.9 3.9 0 0 1 20.55 17.28" fill="none" stroke-width="1.8" stroke-linecap="round" style="stroke:var(--teal)"></path></svg>Health Centre</a>
   </header>
 
   <div id="status" class="note" role="status" hidden></div>
