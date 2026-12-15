@@ -17,7 +17,9 @@ Betűk: Plus Jakarta Sans és DM Mono, mindkettő SIL Open Font License 1.1.
 - `logo.svg`, `logo-sotet.svg`: jel és szóvédjegy. A szóvédjegy most élő szöveg (a betűt a
   Google Fonts-ról tölti); később görbévé alakítható, hogy betű nélkül is ugyanígy nézzen ki.
 - `app-ikon.svg` (1024 × 1024, teljes négyzet: a sarkát az iOS kerekíti), `favicon.svg` (32 × 32).
-- `ikonok.svg`: 13 ikon (az úszás, a szauna és a HRV is) `<symbol>`-ként: `<svg><use href="ikonok.svg#alvas"/></svg>`.
+- `ikonok.svg`: 37 ikon `<symbol>`-ként: `<svg><use href="ikonok.svg#alvas"/></svg>`. Az első 13 a
+  pilléreké és a lapoké (az úszás, a szauna és a HRV is). A többi 24 az index felületi jelzéseié
+  (2026-12-15).
 - `index.html`: arculati lap és minta-képernyők (Kamra 375 px-en, dashboard-kártya, widget,
   értesítés), a `tokens.css`-ből.
 
@@ -62,8 +64,14 @@ A teljes lista az `arculat/index.html` használati útmutatójában van.
 - Színek: a három lap (index, kamra, brief) `:root`-ja és a két `theme-color` meta a
   `tokens.css` értékeit hordozza; az index grafikon-tartaléka (`DARK_COLS`) is. A
   `tests/page_checks.js` őrzi.
-- Jel: az index fejlécében és a Kamra vissza-linkjében. Ikonok: az index pillér-címkéin és a
-  brief csempéin, az emojik helyén (a lapba ágyazott `<symbol>`-készlet). Őr: `page_checks`.
+- Jel: az index fejlécében és a Kamra vissza-linkjében.
+- Ikonok: az indexen minden felületi jelzés SVG-ikon: szakaszcímek, kártyacímkék, a
+  beállítás-gomb, figyelmeztetések, időjárás-sor, mérőórák és a napi terv. A brief csempéin is.
+  A lapba ágyazott `<symbol>`-készletben csak a használt ikon van. Ami tartalom, az szöveg marad:
+  a pipa (✓) a szövegben és a ✨ az izom-listában. Őr: `page_checks` (a lap ikonjai betűre
+  egyeznek az `ikonok.svg`-vel, és a kijelölt helyeken nincs emoji).
+- A brief-ben a csempéken kívül még 7 emoji van: az időjárás-sorban 5 (📍 kétszer, 🌡, ☀, 🌧),
+  a betegség-kockázatnál 🛡, a régi adat figyelmeztetésében ⚠. Ezek cseréje külön lépés.
 - App-ikon: `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` az `app-ikon.svg`-ből; a
   `favicon.svg` a gyökérben. Őr: `page_checks` (ép PNG, pontos méret, metaadat nélkül).
 - Widget: a `widget/egeszseg.js` háttérszínei a `--nap-*-1` tokenek, színátmenet nélkül. Őr:

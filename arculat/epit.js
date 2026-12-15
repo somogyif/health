@@ -515,7 +515,7 @@ ${SOROK.map(([tok, nev, mire]) => `<tr><th scope="row"><div style="font:600 14px
   const ikonSzabaly = doboz(`${h3('Ikonok')}${lista([
     '24-es rács, 1,75-ös vonal, kerek vég és sarok.',
     'Szín: a szöveg színe, kiemelésnél a fő szín (currentColor).',
-    'Az index pillér-címkéin és a brief csempéin ezek állnak az emojik helyén; a widgetben az SF Symbols megfelelője marad.',
+    'Az indexen minden felületi jelzés ilyen ikon: szakaszcím, címke, gomb, figyelmeztetés, napi terv. A brief csempéin is. A widgetben az SF Symbols megfelelője marad.',
     'Legkisebb méret 16 px; ami megnyomható, annak legalább 44 × 44 px a felülete.',
   ])}`);
   const feluletSzabaly = doboz(`${h3('Felület és forma')}${lista([
@@ -544,7 +544,7 @@ ${PAROK.map(([igy, nem]) => `<tr><th scope="row"><div style="font:15px/1.4 ${REN
 </tbody></table>`);
   const bevezetes = doboz(`${h3('Hol él az arculat')}${lista([
     'Színek: a három lap (index, kamra, brief) :root-ja és a két theme-color meta a tokens.css értékeit hordozza. A tests/page_checks.js őrzi.',
-    'Jel: az index fejlécében és a Kamra vissza-linkjében. Ikonok: az index pillér-címkéin és a brief csempéin.',
+    'Jel: az index fejlécében és a Kamra vissza-linkjében. Ikonok: az index minden felületi jelzésén és a brief csempéin.',
     'App-ikon: a PNG-k (180, 192, 512) az app-ikon.svg-ből készültek; a favicon.svg a gyökérben van.',
     'Widget: a widget/egeszseg.js háttérszínei a --nap-*-1 tokenek, színátmenet nélkül. A tests/widget_checks.js őrzi.',
   ])}`);
