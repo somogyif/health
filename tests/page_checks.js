@@ -966,6 +966,32 @@ check('arculat: a világos blokk minden szín-tokent felülír, és a három lap
            `--${k} (${tema}) eltér a lapok közt: ${ertekek.map(([f, v]) => f + '=' + v).join(', ')}`);
     }
 });
+// Az A arculat (2026-12-15): a három lap minden :root-tokenje, sötétben és világosban is, ugyanaz,
+// mint az arculat/a-finom/tokens.css-ben (a forrás: arculat/epit.js). A fenti ellenőrzés csak 14
+// színt hasonlít; a --track és a --rs így csúszhatott szét a lapok közt észrevétlenül.
+check('arculat A: a három lap :root-tokenjei (név és érték, mindkét téma) egyeznek az arculat/a-finom/tokens.css-sel', () => {
+  const tokenek = t => Object.fromEntries([...String(t || '').matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)].map(m => [m[1], m[2].trim()]));
+  const css = read('arculat/a-finom/tokens.css');
+  const ref = {sotet: tokenek((/:root\s*\{([^}]*)\}/.exec(css) || [])[1]),
+               vilagos: tokenek((/@media\s*\(prefers-color-scheme:\s*light\)\s*\{\s*:root\s*\{([^}]*)\}/.exec(css) || [])[1])};
+  must(Object.keys(ref.sotet).length >= 40 && Object.keys(ref.vilagos).length >= 30,
+       `a tokens.css nem olvasható (nem bizonyít): ${Object.keys(ref.sotet).length} sötét, ${Object.keys(ref.vilagos).length} világos token`);
+  const norm = v => String(v).toLowerCase().replace(/\s/g, '');
+  const hibak = [];
+  for (const file of LAPOK) {
+    const p = paletta(file);
+    for (const kulcs of ['sotet', 'vilagos']) {
+      const lap = p[kulcs] || {}, r = ref[kulcs];
+      const hiany = Object.keys(r).filter(k => !(k in lap));
+      const tobblet = Object.keys(lap).filter(k => !(k in r));
+      const elter = Object.keys(r).filter(k => k in lap && norm(lap[k]) !== norm(r[k]));
+      if (hiany.length) hibak.push(`${file} ${kulcs}: hiányzik ${hiany.length} (${hiany.slice(0, 4).join(', ')}…)`);
+      if (tobblet.length) hibak.push(`${file} ${kulcs}: csak a lapon: ${tobblet.join(', ')}`);
+      for (const k of elter) hibak.push(`${file} ${kulcs}: --${k} ${lap[k]} ≠ ${r[k]}`);
+    }
+  }
+  must(!hibak.length, hibak.join(' · '));
+});
 check('arculat: a három lap jelzi a két témát (color-scheme), és mindkét téma-szín a saját --bg-je', () => {
   for (const file of LAPOK) {
     const html = read(file), p = paletta(file);
@@ -1029,7 +1055,8 @@ check('arculat: témaváltáskor az index az utolsó adattal újrarajzol, és az
 });
 check('arculat: a brief gyűrűje és csempéi a témából kapják a színt (var), nincs beégetett hex', async () => {
   const {html} = await briefAt(at(2026, 3, 17, 8));
-  must(/<svg\b/.test(html) && /style="stroke:var\(--track\)"/.test(html), `nincs témás gyűrű-sáv (nem bizonyít): ${html.slice(0, 200)}`);
+  // 2026-12-15, A arculat: a gyűrű háttere a --track2 (mint az arculati mintán); eddig --track volt.
+  must(/<svg\b/.test(html) && /style="stroke:var\(--track2\)"/.test(html), `nincs témás gyűrű-sáv (nem bizonyít): ${html.slice(0, 200)}`);
   must(/style="stroke:var\(--(teal|amber|red|text3)\)"/.test(html), 'a gyűrű íve nem témás színt kapott');
   must(!/stroke="#|#34c99a|#e8993a|#e05252|#5b9cf6|#7a7874|#313130/i.test(html), `beégetett szín a briefben: ${(html.match(/stroke="#[^"]*"|#34c99a|#e8993a|#e05252|#5b9cf6|#7a7874|#313130/i) || [])[0]}`);
 });
