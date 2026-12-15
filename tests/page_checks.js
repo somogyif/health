@@ -1061,6 +1061,19 @@ check('arculat: a brief gyűrűje és csempéi a témából kapják a színt (va
   must(!/stroke="#|#34c99a|#e8993a|#e05252|#5b9cf6|#7a7874|#313130/i.test(html), `beégetett szín a briefben: ${(html.match(/stroke="#[^"]*"|#34c99a|#e8993a|#e05252|#5b9cf6|#7a7874|#313130/i) || [])[0]}`);
 });
 
+// Az A arculat (2026-12-15): a grafikonok tartalék-palettája (DARK_COLS: ha nincs számolt stílus, ez
+// marad) a sötét :root másolata. A --text3 cseréjekor ez a másolat régi maradt; a független átnézés
+// találta. Minden kulcsa a sötét :root ugyanilyen nevű tokenje, ugyanazzal az értékkel.
+check('arculat A: az index DARK_COLS tartaléka a sötét :root tokenjeinek másolata (név és érték)', () => {
+  const blokk = (/const DARK_COLS=\{([\s\S]*?)\};/.exec(read('index.html')) || [])[1];
+  must(blokk, 'nincs DARK_COLS az index.html-ben (nem bizonyít)');
+  const tart = Object.fromEntries([...blokk.matchAll(/(\w+):'([^']+)'/g)].map(m => [m[1], m[2]]));
+  must(Object.keys(tart).length >= 8, `a DARK_COLS nem olvasható (nem bizonyít): ${Object.keys(tart)}`);
+  const sotet = paletta('index.html').sotet, norm = v => String(v).toLowerCase().replace(/\s/g, '');
+  const hibak = Object.entries(tart).filter(([k, v]) => norm(v) !== norm(sotet[k])).map(([k, v]) => `${k}: ${v} ≠ :root ${sotet[k] || '(nincs)'}`);
+  must(!hibak.length, hibak.join(' · '));
+});
+
 // Az A arculat (2026-12-15): a jel a fejlécben (index) és a kamra vissza-linkjében; a pillér-címkék
 // (index) és a brief csempéi SVG-ikont kapnak emoji helyett. Az ikonok a lapban vannak (nincs új
 // külső forrás), és betűre egyeznek az arculat/a-finom forrásával (node arculat/epit.js).
